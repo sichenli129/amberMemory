@@ -3,7 +3,9 @@
 Planning folder for **amber3000 v0.1.0**: the owner's lifelong memory (Amber Memory)
 used from Claude Code first, later Codex and Cursor. No persona, no web UI.
 
-Nothing is built yet. Start here:
+M1 is done: the repository holds `memory_system/` (the portable store) and
+`amber_memory/` (the host and owner commands). Agents: start with `CLAUDE.md`.
+Documents:
 
 | Folder | For | Language | Contents |
 |---|---|---|---|

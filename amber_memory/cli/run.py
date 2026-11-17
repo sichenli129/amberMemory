@@ -75,7 +75,7 @@ _OWN_PREVIEW = frozenset({"approve", "embed", "add"})
 
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="python -m amber_memory",
-                                description="Owner commands for Amber Amber memory.")
+                                description="Owner commands for amber memory.")
     sub = p.add_subparsers(dest="command", required=True)
     sub.add_parser("status", help="show the state of everything")
     sub.add_parser("init", help="create the database (once, ever)")
