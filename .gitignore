@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Never in the repository: runtime data and secrets live in the runtime folder
+# (C:\amberData by default, see amber_memory/paths.py).
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.launch.json
+secrets.json
+tokens.json
+.env
+
+# Local Claude Code settings
+.claude/settings.local.json
