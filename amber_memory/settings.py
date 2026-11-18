@@ -98,6 +98,59 @@ def set_auto_recall(paths: MemoryPaths, mode: str) -> None:
     _write(paths, auto_recall=mode)
 
 
+# -- projects where auto-recall is off ------------------------------------------------
+
+def _folder_key(path: str) -> str:
+    return os.path.normcase(os.path.abspath(path)).rstrip("\\/")
+
+
+def stored_project_off(paths: MemoryPaths) -> list:
+    """Folders (and everything under them) where the prompt hook adds nothing."""
+    value = _read(paths).get("project_off")
+    return [p for p in value if isinstance(p, str) and p.strip()] if isinstance(value, list) else []
+
+
+def project_is_off(paths: MemoryPaths, cwd) -> bool:
+    if not isinstance(cwd, str) or not cwd.strip():
+        return False
+    here = _folder_key(cwd)
+    for folder in stored_project_off(paths):
+        key = _folder_key(folder)
+        if here == key or here.startswith(key + os.sep):
+            return True
+    return False
+
+
+def set_project_off(paths: MemoryPaths, folder: str, off: bool) -> list:
+    """Add (off=True) or remove a folder; returns the new list."""
+    if not isinstance(folder, str) or not folder.strip():
+        raise ValueError("folder must be a path")
+    key = _folder_key(folder)
+    kept = [p for p in stored_project_off(paths) if _folder_key(p) != key]
+    if off:
+        kept.append(os.path.abspath(folder))
+    _write(paths, project_off=kept)
+    return kept
+
+
+# -- the server's port ---------------------------------------------------------------
+
+DEFAULT_PORT = 47330
+
+
+def server_port(paths: MemoryPaths) -> int:
+    value = _read(paths).get("server_port")
+    if isinstance(value, int) and not isinstance(value, bool) and 1024 <= value <= 65535:
+        return value
+    return DEFAULT_PORT
+
+
+def set_server_port(paths: MemoryPaths, port: int) -> None:
+    if not isinstance(port, int) or isinstance(port, bool) or not 1024 <= port <= 65535:
+        raise ValueError("port must be a number from 1024 to 65535")
+    _write(paths, server_port=port)
+
+
 # -- owner timezone ---------------------------------------------------------------
 
 def stored_timezone(paths: MemoryPaths) -> str:

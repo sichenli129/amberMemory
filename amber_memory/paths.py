@@ -24,6 +24,8 @@ SETTINGS_FILE = "settings.json"
 SECRETS_FILE = "secrets.json"
 BACKUP_DIR = "backups"
 LOG_DIR = "logs"
+TOKENS_FILE = "tokens.json"
+CLIENT_TOKEN_DIR = "client_tokens"
 
 
 def default_home() -> str:
@@ -41,6 +43,8 @@ class MemoryPaths:
     secrets: str       # API keys: secrets.json (never printed)
     backups: str       # backups/
     logs: str          # logs/
+    tokens: str        # tokens.json: hashes of the apps' tokens -> agent ids
+    client_tokens: str  # client_tokens/<agent>.token: the plain token an app sends
 
 
 def resolve_paths(home: Optional[str] = None) -> MemoryPaths:
@@ -55,4 +59,6 @@ def resolve_paths(home: Optional[str] = None) -> MemoryPaths:
         secrets=os.path.join(home, SECRETS_FILE),
         backups=os.path.join(home, BACKUP_DIR),
         logs=os.path.join(home, LOG_DIR),
+        tokens=os.path.join(home, TOKENS_FILE),
+        client_tokens=os.path.join(home, CLIENT_TOKEN_DIR),
     )
