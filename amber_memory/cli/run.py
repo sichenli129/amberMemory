@@ -21,6 +21,9 @@
     python -m amber_memory auto-recall off|shadow|on   recall on every message
     python -m amber_memory timezone auto|Asia/Singapore|+08:00
     python -m amber_memory recall-log    what recall did for recent messages
+    python -m amber_memory project-off PATH | project-on PATH   per-project auto-recall
+    python -m amber_memory token-new AGENT | token-revoke AGENT | tokens
+    python -m amber_memory server-status is the memory server running
     python -m amber_memory requests      agents' deletion requests
     python -m amber_memory supersessions agents' recent supersessions (review)
     python -m amber_memory approve REQUEST_ID --reason "..."
@@ -39,8 +42,9 @@ device, never stdin. An agent's tool cannot see that window or type on the
 keyboard; without a console, or with no answer within 120 seconds, the command
 refuses.
 
-Layout: console.py (keyboard + safe printing), commands.py (what each
-command does), cli.py (parsing, the typed-yes gate, main).
+Layout: console.py (keyboard + safe printing), commands.py and the
+*_commands.py mixins (what each command does), run.py (parsing, the
+typed-code gate, main).
 """
 
 import argparse
@@ -68,6 +72,9 @@ _HUMAN_ONLY = frozenset({
     "embedder-use", "embedder-download", "embed", "drop-embeddings",
     # Writing memories by hand, and what agents may do.
     "add", "auto-recall", "timezone",
+    # M2: who may call the server, and turning a project's auto-recall back on.
+    # (`project-off` only turns something off, so it may run unattended.)
+    "token-new", "token-revoke", "project-on",
 })
 # Commands that show their own preview and ask for their own code.
 _OWN_PREVIEW = frozenset({"approve", "embed", "add"})
@@ -139,6 +146,16 @@ def _parser() -> argparse.ArgumentParser:
     tz.add_argument("value", help="auto, a name such as Asia/Singapore, or +08:00")
     rl = sub.add_parser("recall-log", help="read-only: recall for recent messages")
     rl.add_argument("--limit", type=int, default=20)
+    po = sub.add_parser("project-off", help="no auto-recall in this folder and below")
+    po.add_argument("path")
+    pn = sub.add_parser("project-on", help="auto-recall again in this folder")
+    pn.add_argument("path")
+    tn = sub.add_parser("token-new", help="a new token for an app (replaces its old one)")
+    tn.add_argument("agent_id")
+    tr = sub.add_parser("token-revoke", help="remove an app's token")
+    tr.add_argument("agent_id")
+    sub.add_parser("tokens", help="read-only: which apps have a token (no secrets)")
+    sub.add_parser("server-status", help="read-only: is the memory server running")
     sp = sub.add_parser("supersessions", help="read-only: agents' recent supersessions")
     sp.add_argument("--limit", type=int, default=20)
     r = sub.add_parser("requests", help="agents' deletion requests")
@@ -171,6 +188,9 @@ _DISPATCH = {
     "vsearch": "vsearch", "drop-embeddings": "drop_embeddings", "recall": "recall",
     "add": "add", "auto-recall": "auto_recall", "timezone": "timezone",
     "recall-log": "recall_log",
+    "project-off": "project_off", "project-on": "project_on",
+    "token-new": "token_new", "token-revoke": "token_revoke", "tokens": "tokens",
+    "server-status": "server_status",
 }
 
 
