@@ -1,0 +1,168 @@
+"""The one thread that owns the memory store and the embedding model.
+
+An SQLite connection belongs to the thread that opened it, and the model is
+large (about 1–2.5 GB, 30–40 s to load), so the server has exactly one worker:
+
+- at start it loads the chosen embedder once and keeps it (design topic 2);
+- every request is a job: a function ``fn(store, ready)`` run on this thread,
+  returned through a ``concurrent.futures.Future``;
+- a caller that stops waiting cancels its job if it has not started yet, so a
+  slow moment never piles up stale work;
+- the store is closed after IDLE_CLOSE_SEC without a job, so the owner's
+  commands (upgrade, start-over, backups) are not blocked by an open file.
+
+The worker never decides what is allowed; it re-checks ``integration_allowed``
+(switch ON and database healthy) before every job and refuses otherwise.
+"""
+
+import queue
+import threading
+import time
+from concurrent.futures import Future
+from dataclasses import dataclass
+from typing import Callable, Optional
+
+from memory_system import MemoryStore, inspect_launch
+
+from .. import settings
+from ..embedders import build_embedder, read_choice
+from ..paths import MemoryPaths
+
+IDLE_CLOSE_SEC = 60.0
+RETRY_SEC = 60.0
+
+
+class Unavailable(Exception):
+    """Memory cannot be used right now (switch off, not healthy, no model)."""
+
+
+@dataclass(frozen=True)
+class Ready:
+    """What a job gets besides the store: the embedder's calibrated gate."""
+    preset: str
+    min_score: float
+
+
+class MemoryWorker:
+    def __init__(self, paths: MemoryPaths, *, build=None, idle_close: float = IDLE_CLOSE_SEC,
+                 retry: float = RETRY_SEC, say: Callable[[str], None] = print):
+        self.paths = paths
+        self._build = build or (lambda choice: build_embedder(
+            choice, secrets_path=paths.secrets))
+        self._idle_close, self._retry, self._say = idle_close, retry, say
+        self._lock = threading.Lock()
+        self._jobs: "queue.Queue[Optional[tuple]]" = queue.Queue()
+        self._thread: Optional[threading.Thread] = None
+        self._state, self._detail = "idle", ""
+        self._failed_at = 0.0
+
+    # -- public ----------------------------------------------------------------
+
+    def start(self) -> None:
+        """Start loading the model in the background (returns at once)."""
+        with self._lock:
+            if self._thread is not None and self._thread.is_alive():
+                return
+            if self._state == "unavailable" and \
+                    time.monotonic() - self._failed_at < self._retry:
+                return
+            self._state, self._detail = "loading", ""
+            self._thread = threading.Thread(target=self._work, daemon=True,
+                                            name="amber-memory-worker")
+            self._thread.start()
+
+    def status(self) -> tuple:
+        """(state, detail): idle, loading, ready, or unavailable."""
+        with self._lock:
+            return self._state, self._detail
+
+    def submit(self, fn: Callable) -> Future:
+        """Run ``fn(store, ready)`` on the worker. The Future fails with
+        Unavailable when memory cannot be used now."""
+        future: Future = Future()
+        self.start()
+        state, detail = self.status()
+        if state != "ready":
+            future.set_exception(Unavailable(f"{state}: {detail}" if detail else state))
+            return future
+        self._jobs.put((fn, future))
+        return future
+
+    def stop(self, timeout: float = 10.0) -> None:
+        thread = self._thread
+        if thread is not None and thread.is_alive():
+            self._jobs.put(None)
+            thread.join(timeout)
+
+    # -- the thread ---------------------------------------------------------------
+
+    def _unavailable(self, detail: str) -> None:
+        with self._lock:
+            self._state, self._detail = "unavailable", detail
+            self._failed_at = time.monotonic()
+        self._say(f"[amber memory] unavailable: {detail}")
+
+    def _work(self) -> None:
+        try:
+            if not settings.integration_allowed(self.paths):
+                return self._unavailable("switch off or database not healthy")
+            choice = read_choice(self.paths)
+            if choice is None:
+                return self._unavailable("no embedder chosen (run `embedder-use`)")
+            if choice.preset.min_score is None:
+                return self._unavailable(
+                    f"embedder {choice.preset.name} has no calibrated min_score")
+            started = time.perf_counter()
+            embedder = self._build(choice)
+            embedder.embed_query("warm up")          # loads the model now
+        except Exception as exc:
+            return self._unavailable(f"embedder not usable ({type(exc).__name__})")
+        ready = Ready(choice.preset.name, choice.preset.min_score)
+        with self._lock:
+            self._state, self._detail = "ready", ready.preset
+        self._say(f"[amber memory] ready ({ready.preset}, "
+                  f"{time.perf_counter() - started:.0f} s to load)")
+        store = None
+        try:
+            while True:
+                try:
+                    item = self._jobs.get(timeout=self._idle_close)
+                except queue.Empty:
+                    store = _close(store)
+                    continue
+                if item is None:
+                    return
+                fn, future = item
+                if not future.set_running_or_notify_cancel():
+                    continue                         # the caller stopped waiting
+                try:
+                    if not settings.integration_allowed(self.paths):
+                        store = _close(store)
+                        raise Unavailable("switch off or database not healthy")
+                    if store is None:
+                        store = self._open(embedder)
+                    future.set_result(fn(store, ready))
+                except Exception as exc:
+                    if not isinstance(exc, Unavailable):
+                        store = _close(store)
+                    future.set_exception(exc)
+        finally:
+            _close(store)
+            with self._lock:
+                if self._state == "ready":
+                    self._state, self._detail = "idle", ""
+
+    def _open(self, embedder) -> MemoryStore:
+        state = inspect_launch(self.paths.database)
+        if not state.is_healthy:
+            raise Unavailable(f"database {state.state}")
+        return MemoryStore(self.paths.database, embedder=embedder).open()
+
+
+def _close(store):
+    if store is not None:
+        try:
+            store.close()
+        except Exception:
+            pass
+    return None
