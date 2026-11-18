@@ -35,7 +35,10 @@ folder from tests or scripts; tests use temporary folders.
 
 - Tests (conda Python, not `C:\Python314`):
   `C:\CSstuff\Minicoda3\python.exe -m unittest discover -s tests -t .`
-  (633 tests at the end of M1).
+  (679 tests at the end of M2).
+- The memory server: `python -m amber_memory.server` (127.0.0.1 only; started at
+  logon by `scripts/install_autostart.ps1`). How apps connect:
+  `amber_memory/server/CONNECT.md`.
 - Owner commands: `python -m amber_memory <command>` (`status`, `init`, `add`,
   `search`, `recall`, `embed`, `auto-recall`, `timezone`, `approve`, ...).
   Data-changing commands need the owner to type a code shown only on the console
@@ -60,5 +63,14 @@ folder from tests or scripts; tests use temporary folders.
 - M0 design: approved 2026-11-17.
 - M1 new repository: done 2026-11-17 (this layout). The owner creates the database
   with `python -m amber_memory init`; no code creates it.
-- Next: M2 — memory server, read tools, the Claude Code prompt hook, switches,
-  autostart (design sections 4–6).
+- M2 code: done 2026-11-18 — `amber_memory/server/` (worker, sessions, recall
+  service, HTTP app with MCP tools `recall`/`timeline`, `/hook/prompt`, `/health`),
+  `tokens.py`, `scripts/hook_client.py`, `scripts/setup_claude_code.py`,
+  `scripts/install_autostart.ps1`, owner commands `token-*`, `project-off/on`,
+  `server-status`. Tested with a fake embedder and one real-model run on synthetic
+  data. NOT yet done: the owner's setup on his PC, shadow mode on real use, and
+  measurement 3 (the injection canary with Claude in Claude Code).
+- Next: M3 — holding area, write tools, never-store checks, inbox, after-session
+  reviewer (design section 7). Known for M3: an agent's shell can read the app token
+  and call `/hook/prompt` itself, so "evidence from the owner's typing" is not proof
+  against deliberate agent code (the accepted limit of design section 3).

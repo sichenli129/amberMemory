@@ -61,7 +61,11 @@ def posix(path: str) -> str:
 
 
 def hook_command() -> str:
-    return f'"{posix(sys.executable)}" "{posix(os.path.join(HERE, "hook_client.py"))}" {AGENT}'
+    # -I: ignore PYTHON* variables and the current folder, so a module planted in
+    # a project cannot be imported by the hook; -S: skip site-packages (faster
+    # start; the client uses only the standard library).
+    return (f'"{posix(sys.executable)}" -I -S '
+            f'"{posix(os.path.join(HERE, "hook_client.py"))}" {AGENT}')
 
 
 def deny_rules(home: str) -> list:

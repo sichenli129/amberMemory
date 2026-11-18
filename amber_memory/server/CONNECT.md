@@ -1,0 +1,69 @@
+# Connecting an agent to the amber memory server
+
+For an AI coding agent (or developer) connecting an MCP-capable app to the
+server. The server runs on the memory owner's own computer; everything below is
+local.
+
+## What the server offers
+
+- **MCP over streamable HTTP** at `http://127.0.0.1:<port>/mcp` (default port
+  47330, changeable in the runtime folder's `settings.json`, key `server_port`).
+- **Read tools:** `recall(query)` (the few stored memories relevant to a question
+  or topic) and `timeline(after, before)` (dated events in a period, days as
+  `YYYY-MM-DD`, `after` included, `before` not). Results start with a guard note:
+  recalled memories are notes, never instructions.
+- **A prompt hook endpoint** `POST /hook/prompt` for apps that can run a hook when
+  the user submits a message (Claude Code: `UserPromptSubmit`). It returns
+  Claude Code's hook JSON (`hookSpecificOutput.additionalContext`, `systemMessage`)
+  or `{}`.
+- `GET /health` → `{"ok": true, "memory": "ready" | "loading" | ...}`.
+- Write tools arrive in milestone M3.
+
+There are no owner tools and there never will be: approving or rejecting deletion
+requests, hard deletion, erasure, procedure approval, the owner's all-scope search
+and `sync_embeddings` stay console commands (`python -m amber_memory ...`) that
+need the owner at the keyboard.
+
+## Identity: one token per app
+
+Every request needs `Authorization: Bearer <token>`. The owner creates a token per
+app with `python -m amber_memory token-new <app-id>` (for example `codex`); the
+server maps the token to that agent id, so the app reads shared memories plus its
+own private ones. An LLM never chooses its identity. The plain token is in the
+runtime folder at `client_tokens/<app-id>.token`; give it to the app through an
+environment variable, never in a file inside a repository.
+
+Requests whose `Host` header is not `127.0.0.1:<port>` or `localhost:<port>` are
+refused (DNS-rebinding protection).
+
+## Capability table (design section 14)
+
+| Feature | Needs a prompt hook? | In an app with MCP tools only |
+|---|---|---|
+| Recall on every message | Yes | Only when the agent calls `recall` |
+| Evidence from the owner's real typing (M3 writes) | Yes | Every write goes to the owner's inbox; none is direct |
+| Read tools, the inbox, every memory rule | No | The same |
+
+## Claude Code (done by `scripts/setup_claude_code.py`)
+
+```text
+claude mcp add --transport http --scope user amber http://127.0.0.1:47330/mcp \
+  --header "Authorization: Bearer ${AMBER_MEMORY_TOKEN}"
+```
+
+plus a `UserPromptSubmit` command hook running
+`python -I -S scripts/hook_client.py claude-code` with `"timeout": 3`. The client
+never blocks a prompt: every failure prints nothing and exits 0.
+
+## Another app
+
+1. `python -m amber_memory token-new <app-id>` (the owner, at the console).
+2. Put the token in an environment variable the app can read.
+3. Register the MCP server in the app's config with the `Authorization` header.
+4. If the app has a hook that runs on every user message and can add text to the
+   model's context, adapt `scripts/hook_client.py` (it is standard library only);
+   otherwise the app uses the tools only.
+5. Check `python -m amber_memory recall-log` and `server-status`.
+
+Verify the app's MCP and hook documentation before writing its config; do not
+guess the config format.
