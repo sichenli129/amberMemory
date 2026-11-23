@@ -15,7 +15,8 @@ STAND_IN = r'''
 import json, os, sys
 sys.stdin.reconfigure(encoding="utf-8")
 record = {"argv": sys.argv[1:], "stdin": sys.stdin.read(), "cwd": os.getcwd(),
-          "hook_off": os.environ.get("AMBER_MEMORY_HOOK_OFF")}
+          "hook_off": os.environ.get("AMBER_MEMORY_HOOK_OFF"),
+          "token": os.environ.get("AMBER_MEMORY_TOKEN")}
 open(os.environ["RECORD"], "w", encoding="utf-8").write(json.dumps(record))
 mode = os.environ.get("MODE", "ok")
 if mode == "ok":
@@ -56,6 +57,8 @@ class ClaudeCliTests(unittest.TestCase):
             return json.load(fh)
 
     def test_it_runs_isolated_and_sends_the_conversation_on_stdin(self):
+        os.environ["AMBER_MEMORY_TOKEN"] = "must-not-reach-the-reviewer"
+        self.addCleanup(os.environ.pop, "AMBER_MEMORY_TOKEN", None)
         extract = extractors.claude_cli_extractor("sonnet", cli=self.cli)
         self.assertEqual(extract("SYSTEM RULES", "USER: 我对花生过敏"), '{"memories": []}')
         seen = self.seen()
@@ -67,8 +70,14 @@ class ClaudeCliTests(unittest.TestCase):
         self.assertEqual(argv[argv.index("--tools") + 1], "")
         self.assertEqual(argv[argv.index("--model") + 1], "sonnet")
         self.assertEqual(argv[argv.index("--system-prompt") + 1], "SYSTEM RULES")
-        self.assertEqual(seen["stdin"], "USER: 我对花生过敏")
+        self.assertIn("USER: 我对花生过敏", seen["stdin"])
+        self.assertIn("not a conversation with you", seen["stdin"])     # framed as data
         self.assertEqual(seen["hook_off"], "1")
+        self.assertIsNone(seen["token"])                                # layer 3
+        self.assertEqual(argv[argv.index("--mcp-config") + 1], '{"mcpServers": {}}')
+        refused = argv[argv.index("--disallowedTools") + 1].split(",")
+        self.assertEqual(set(refused), set(extractors.AMBER_TOOLS))
+        self.assertIn("mcp__amber__remember", refused)
         self.assertNotIn("amberMemory", seen["cwd"])            # an empty temporary folder
 
     def test_not_signed_in_or_garbage_raises(self):
