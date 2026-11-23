@@ -112,6 +112,15 @@ def set_user_env(name: str, value) -> None:
     ctypes.windll.user32.SendMessageTimeoutW(0xFFFF, 0x1A, 0, "Environment", 2, 5000, None)
 
 
+def claude_cli():
+    """The full path of the `claude` command, or None. On Windows npm installs it
+    as claude.cmd, which cannot be started by its bare name."""
+    found = shutil.which("claude")
+    if not found:
+        print("   The `claude` command is not on PATH; run this step yourself.")
+    return found
+
+
 def our_hook(entry) -> bool:
     return isinstance(entry, dict) and any(
         isinstance(h, dict) and "hook_client.py" in str(h.get("command", ""))
@@ -145,8 +154,10 @@ def setup() -> int:
                "--header", "Authorization: Bearer ${AMBER_MEMORY_TOKEN}"]
     print("\n3. Register the MCP server for all projects:\n   " + " ".join(command))
     if ask("   Run it?"):
-        result = subprocess.run(command, capture_output=True, text=True)
-        print("   " + (result.stdout or result.stderr).strip().replace("\n", "\n   "))
+        cli = claude_cli()
+        if cli:
+            result = subprocess.run([cli] + command[1:], capture_output=True, text=True)
+            print("   " + (result.stdout or result.stderr).strip().replace("\n", "\n   "))
 
     data = load_json(USER_SETTINGS)
     hook = {"hooks": [{"type": "command", "command": hook_command(), "timeout": 3}]}
@@ -213,7 +224,9 @@ def remove() -> int:
         with open(USER_CLAUDE_MD, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(_without_block(_read(USER_CLAUDE_MD)))
     if ask("Run `claude mcp remove amber --scope user`?"):
-        subprocess.run(["claude", "mcp", "remove", "amber", "--scope", "user"])
+        cli = claude_cli()
+        if cli:
+            subprocess.run([cli, "mcp", "remove", "amber", "--scope", "user"])
     if ask("Remove the AMBER_MEMORY_TOKEN environment variable?"):
         set_user_env("AMBER_MEMORY_TOKEN", None)
     if ask("Revoke the claude-code token (`token-revoke`, asks for its console code)?"):
