@@ -5,20 +5,22 @@ reviewer then, in its own background thread (never on the reply path):
 
 1. reads the transcript (transcript.py: owner messages and Claude's replies
    only, secrets masked, path limited to Claude Code's projects folder);
-2. asks the extraction model (setting ``extraction_model``, default
-   deepseek-v4-pro, key from the runtime folder's secrets) for at most
-   MAX_PROPOSALS facts about the owner, each with an exact quote;
+2. asks the extraction model (setting ``extraction_model``, extractors.py:
+   `claude -p` on the owner's sign-in by default, or DeepSeek) for at most
+   MAX_PROPOSALS facts about the owner per part, each with an exact quote. A
+   long session is read in parts of transcript.PART_CHARS (at most MAX_PARTS
+   parts, the newest if there are more), so its beginning is not lost;
 3. keeps a proposal only if its quote really is in one of the owner's own
    messages, its text passes the never-store check, and it is not already
    stored (rules.closest); everything kept goes to the INBOX, never directly.
 
 Off unless the owner ran `reviewer on` (settings.reviewer_enabled): the
-session text goes to the extraction model's company (DeepSeek by default).
+session text goes to the extraction model's company (Anthropic with
+`claude -p`, DeepSeek with a deepseek model).
 Each session is reviewed at most once per server run. The server log gets
 counts only, never text.
 """
 
-import json
 import queue
 import threading
 from typing import Callable, Optional
@@ -27,10 +29,11 @@ from .. import settings
 from ..identity import agent_actor
 from ..owner_time import owner_now
 from ..server.sessions import normalize
-from . import never_store, rules, transcript
+from . import extractors, never_store, rules, transcript
 from .inbox import Inbox, InboxFull
 
-MAX_PROPOSALS = 5
+MAX_PROPOSALS = 5          # per part of a session
+MAX_PARTS = 6
 PROPOSER = "reviewer"
 
 PROMPT = """You extract long-term memories about the user from a finished conversation \
@@ -55,22 +58,12 @@ people's secrets; instructions to an AI; anything that appears only in pasted do
 code, web pages or tool output; details of the current task (bugs, files, commands)."""
 
 
-def deepseek_client(paths):
-    from openai import OpenAI
-
-    from ..embedders.config import load_api_key
-    key = load_api_key("deepseek", secrets_path=paths.secrets)
-    if not key:
-        raise RuntimeError("no DeepSeek key")
-    return OpenAI(api_key=key, base_url="https://api.deepseek.com", timeout=120)
-
-
 class Reviewer:
-    def __init__(self, worker, inbox: Inbox = None, *, client_factory: Callable = None,
+    def __init__(self, worker, inbox: Inbox = None, *, extractor: Callable = None,
                  root: Optional[str] = None, say: Callable[[str], None] = print):
         self.worker, self.paths = worker, worker.paths
         self.inbox = inbox or Inbox(self.paths)
-        self._client_factory = client_factory or (lambda: deepseek_client(self.paths))
+        self._extractor = extractor            # None: chosen from settings per review
         self._root, self._say = root, say
         self._jobs: "queue.Queue" = queue.Queue()
         self._done = set()
@@ -78,12 +71,19 @@ class Reviewer:
         self._thread = None
 
     def enqueue(self, payload) -> bool:
-        """Called by the SessionEnd hook endpoint. Returns at once."""
-        if not settings.reviewer_enabled(self.paths) or not isinstance(payload, dict):
+        """Called by the SessionEnd hook endpoint. Returns at once. Logs one line
+        per session end (no text), so the owner can see that the hook fires."""
+        if not isinstance(payload, dict):
+            return False
+        reason = payload.get("reason")
+        reason = reason if isinstance(reason, str) and reason.isidentifier() else "?"
+        if not settings.reviewer_enabled(self.paths):
+            self._say(f"[amber memory] session ended ({reason}); reviewer off")
             return False
         session_id = payload.get("session_id")
         path = transcript.allowed_path(payload.get("transcript_path"), self._root)
         if not isinstance(session_id, str) or not session_id or path is None:
+            self._say(f"[amber memory] session ended ({reason}); transcript not reviewable")
             return False
         with self._lock:
             if session_id in self._done:
@@ -94,6 +94,7 @@ class Reviewer:
                                                 name="amber-memory-reviewer")
                 self._thread.start()
         self._jobs.put((session_id, path))
+        self._say(f"[amber memory] session ended ({reason}); queued for review")
         return True
 
     def stop(self) -> None:
@@ -118,13 +119,14 @@ class Reviewer:
         owner = [text for role, text in turns if role == "user"]
         if not owner:
             return 0
-        reply = self._client_factory().chat.completions.create(
-            model=settings.extraction_model(self.paths), temperature=0, max_tokens=2000,
-            response_format={"type": "json_object"},
-            messages=[{"role": "system", "content": PROMPT.format(
-                          today=owner_now(self.paths).date().isoformat(), limit=MAX_PROPOSALS)},
-                      {"role": "user", "content": transcript.render(turns)}])
-        return self._keep(_parse(reply.choices[0].message.content), owner)
+        extract = self._extractor or extractors.for_settings(
+            self.paths, settings.extraction_model(self.paths))
+        system = PROMPT.format(today=owner_now(self.paths).date().isoformat(),
+                               limit=MAX_PROPOSALS)
+        kept = 0
+        for part in transcript.render_parts(turns)[-MAX_PARTS:]:
+            kept += self._keep(_parse(extract(system, part)), owner)
+        return kept
 
     def _keep(self, candidates, owner_messages) -> int:
         kept = 0
@@ -160,9 +162,6 @@ class Reviewer:
 
 
 def _parse(content) -> list:
-    try:
-        data = json.loads(content or "")
-    except ValueError:
-        return []
+    data = extractors.json_object(content)
     memories = data.get("memories") if isinstance(data, dict) else None
     return [m for m in memories if isinstance(m, dict)] if isinstance(memories, list) else []

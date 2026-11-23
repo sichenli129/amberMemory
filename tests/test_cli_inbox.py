@@ -82,10 +82,41 @@ class InboxCliTests(CliTestBase):
         code, out = self.run_cli("reviewer", "on")
         self.assertEqual(code, 0)
         self.assertTrue(settings.reviewer_enabled(self.paths))
-        self.assertIn("sent to deepseek-v4-pro", out)
+        self.assertIn("sent to claude-cli", out)
         code, out = self.run_cli("reviewer", "off", human=False)
         self.assertEqual(code, 0)
         self.assertFalse(settings.reviewer_enabled(self.paths))
+
+
+class ReviewerModelAndLogTests(CliTestBase):
+    def test_reviewer_model_is_gated_and_validated(self):
+        self.run_cli("init")
+        self.assertEqual(settings.extraction_model(self.paths), "claude-cli")
+        code, out = self.run_cli("reviewer-model", "deepseek-v4-pro", human=False)
+        self.assertEqual(code, 1)
+        code, out = self.run_cli("reviewer-model", "deepseek-v4-pro")
+        self.assertEqual(code, 0)
+        self.assertIn("DeepSeek", out)
+        self.assertEqual(settings.extraction_model(self.paths), "deepseek-v4-pro")
+        for bad in ("gpt-5", "claude-cli:", "claude-cli:x; rm"):
+            code, out = self.run_cli("reviewer-model", bad)
+            self.assertEqual(code, 1, bad)
+        code, out = self.run_cli("reviewer-model", "claude-cli:sonnet")
+        self.assertIn("Anthropic", out)
+
+    def test_server_log_shows_the_end_of_the_log_safely(self):
+        import os
+        code, out = self.run_cli("server-log", human=False)
+        self.assertIn("No server log", out)
+        os.makedirs(self.paths.logs)
+        with open(os.path.join(self.paths.logs, "server.log"), "w", encoding="utf-8") as fh:
+            fh.write("first\n" + "".join(f"line {n}\n" for n in range(10))
+                     + "bad \x1b[2J\n")
+        code, out = self.run_cli("server-log", "--lines", "3", human=False)
+        self.assertEqual(code, 0)
+        self.assertNotIn("first", out)
+        self.assertIn("line 9", out)
+        self.assertNotIn("\x1b", out)
 
 
 if __name__ == "__main__":

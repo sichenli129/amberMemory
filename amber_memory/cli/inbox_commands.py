@@ -4,6 +4,8 @@
     approve-proposal ID       write it as a memory (console code)
     reject-proposal ID        drop it; its text leaves the inbox file (console code)
     reviewer on|off           the after-session reviewer (on: console code)
+    reviewer-model NAME       claude-cli, claude-cli:<model>, or a deepseek model
+                              (console code: it decides where session text goes)
 
 Approving writes with owner authority: the proposal's evidence (the owner's
 own words, already passed through the never-store check) becomes the source,
@@ -105,8 +107,23 @@ class InboxCommands:
         if on:
             self.say(f"Reviewer ON: after each Claude Code session, its text (your and "
                      f"Claude's messages, secrets masked, no tool output) is sent to "
-                     f"{settings.extraction_model(self.paths)} for at most 5 proposals, "
-                     "which wait in your inbox. Needs the DeepSeek key in secrets.json.")
+                     f"{settings.extraction_model(self.paths)} for at most 5 proposals per part, "
+                     "which wait in your inbox. claude-cli needs `claude` signed in; a "
+                     "deepseek model needs the DeepSeek key in secrets.json.")
         else:
             self.say("Reviewer OFF: nothing is sent after sessions.")
+        return 0
+
+    def reviewer_model(self, args) -> int:
+        name = args.name.strip()
+        ok = name == "claude-cli" or (name.startswith("claude-cli:") and len(name) > 11) \
+            or name.startswith("deepseek-")
+        if not ok or not all(ch.isalnum() or ch in "-.:_" for ch in name):
+            self.say("Not changed: use claude-cli, claude-cli:<model> (for example "
+                     "claude-cli:sonnet), or a deepseek model name.")
+            return 1
+        settings.set_extraction_model(self.paths, name)
+        where = "Anthropic (your Claude Code sign-in)" if name.startswith("claude-cli") \
+            else "DeepSeek (needs its key in secrets.json)"
+        self.say(f"Reviewer model: {name}. Session text will go to {where}.")
         return 0

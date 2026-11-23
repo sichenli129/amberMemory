@@ -153,7 +153,7 @@ def set_server_port(paths: MemoryPaths, port: int) -> None:
 
 # -- the after-session reviewer (M3) --------------------------------------------------
 
-DEFAULT_EXTRACTION_MODEL = "deepseek-v4-pro"
+DEFAULT_EXTRACTION_MODEL = "claude-cli"     # the owner chose `claude -p`, 2026-11-23
 
 
 def reviewer_enabled(paths: MemoryPaths) -> bool:
@@ -166,6 +166,12 @@ def set_reviewer(paths: MemoryPaths, on: bool) -> None:
     if not isinstance(on, bool):
         raise TypeError("on must be True or False")
     _write(paths, reviewer=on)
+
+
+def set_extraction_model(paths: MemoryPaths, name: str) -> None:
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("model name must be text")
+    _write(paths, extraction_model=name.strip())
 
 
 def extraction_model(paths: MemoryPaths) -> str:

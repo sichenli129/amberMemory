@@ -26,6 +26,7 @@
     python -m amber_memory server-status is the memory server running
     python -m amber_memory inbox | approve-proposal ID | reject-proposal ID
     python -m amber_memory reviewer on|off   the after-session reviewer
+    python -m amber_memory reviewer-model NAME | server-log [--lines N]
     python -m amber_memory requests      agents' deletion requests
     python -m amber_memory supersessions agents' recent supersessions (review)
     python -m amber_memory approve REQUEST_ID --reason "..."
@@ -78,7 +79,7 @@ _HUMAN_ONLY = frozenset({
     # (`project-off` only turns something off, so it may run unattended.)
     "token-new", "token-revoke", "project-on",
     # M3: writing a proposal as a memory, dropping one, starting the reviewer.
-    "approve-proposal", "reject-proposal", "reviewer",
+    "approve-proposal", "reject-proposal", "reviewer", "reviewer-model",
 })
 # Commands that show their own preview and ask for their own code.
 _OWN_PREVIEW = frozenset({"approve", "embed", "add", "approve-proposal"})
@@ -167,6 +168,10 @@ def _parser() -> argparse.ArgumentParser:
     rp.add_argument("proposal_id")
     rv = sub.add_parser("reviewer", help="the after-session reviewer")
     rv.add_argument("state", choices=["on", "off"])
+    rm = sub.add_parser("reviewer-model", help="which model the reviewer uses")
+    rm.add_argument("name")
+    sl = sub.add_parser("server-log", help="read-only: the end of the server log")
+    sl.add_argument("--lines", type=int, default=40)
     sp = sub.add_parser("supersessions", help="read-only: agents' recent supersessions")
     sp.add_argument("--limit", type=int, default=20)
     r = sub.add_parser("requests", help="agents' deletion requests")
@@ -204,6 +209,7 @@ _DISPATCH = {
     "server-status": "server_status",
     "inbox": "inbox", "approve-proposal": "approve_proposal",
     "reject-proposal": "reject_proposal", "reviewer": "reviewer",
+    "reviewer-model": "reviewer_model", "server-log": "server_log",
 }
 
 

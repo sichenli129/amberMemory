@@ -94,6 +94,8 @@ ENDPOINTS = {"prompt": "/hook/prompt", "session-end": "/hook/session-end"}
 
 
 def main(argv) -> int:
+    if os.environ.get("AMBER_MEMORY_HOOK_OFF"):
+        return 0                    # the reviewer's own `claude -p` run: stay silent
     agent = argv[1] if len(argv) > 1 else "claude-code"
     endpoint = ENDPOINTS.get(argv[2] if len(argv) > 2 else "prompt")
     if endpoint is None:

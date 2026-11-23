@@ -29,17 +29,17 @@ TRANSCRIPT = [
 ]
 
 
-class FakeModel:
-    def __init__(self, memories):
-        self.memories, self.calls = memories, []
-        self.chat = self
-        self.completions = self
+class FakeExtractor:
+    """Stands in for the extraction model: records what it was sent, answers
+    with a fixed list of memories (as JSON, optionally wrapped in prose)."""
 
-    def create(self, **request):
-        self.calls.append(request)
-        message = type("M", (), {"content": json.dumps({"memories": self.memories},
-                                                      ensure_ascii=False)})
-        return type("R", (), {"choices": [type("C", (), {"message": message})]})
+    def __init__(self, memories, wrap=False):
+        self.memories, self.wrap, self.calls = memories, wrap, []
+
+    def __call__(self, system_prompt, conversation):
+        self.calls.append((system_prompt, conversation))
+        body = json.dumps({"memories": self.memories}, ensure_ascii=False)
+        return f"Here you go:\n```json\n{body}\n```" if self.wrap else body
 
 
 class TranscriptTests(ServerTestBase):
@@ -75,8 +75,8 @@ class TranscriptTests(ServerTestBase):
 
 class ReviewerTests(TranscriptTests):
     def reviewer(self, memories):
-        self.model = FakeModel(memories)
-        return Reviewer(self.ready(self.worker()), client_factory=lambda: self.model,
+        self.model = FakeExtractor(memories)
+        return Reviewer(self.ready(self.worker()), extractor=self.model,
                         root=os.path.join(self.tmp.name, "projects"), say=self.said.append)
 
     def test_proposals_need_the_owners_own_words_and_go_to_the_inbox(self):
@@ -95,7 +95,7 @@ class ReviewerTests(TranscriptTests):
         self.assertEqual((proposal.text, proposal.proposed_by, proposal.reason),
                          ("我住在 Clementi 的合租公寓", "reviewer", "reviewer"))
         self.assertNotIn("hunter2", proposal.evidence)
-        sent = self.model.calls[0]["messages"][1]["content"]
+        sent = self.model.calls[0][1]
         self.assertNotIn("hunter2", sent)
         self.assertNotIn("allergic to cats", sent)
 
@@ -124,10 +124,36 @@ class ReviewerTests(TranscriptTests):
         path = self.write_transcript(lines, "many.jsonl")
         many = [{"text": f"我喜欢第{n}种运动方式", "quote": f"我喜欢第{n}种运动"} for n in range(8)]
         self.assertLessEqual(self.reviewer(many).review("s4", path), 5)
-        broken = self.reviewer([])
-        broken.model = None
-        self.model.memories = None
+        broken = self.reviewer(None)
         self.assertEqual(broken.review("s5", path), 0)
+        prose = Reviewer(self.ready(self.worker()), root=os.path.join(self.tmp.name, "projects"),
+                         extractor=FakeExtractor([{"text": "我喜欢游泳这项运动",
+                                                   "quote": "我喜欢第1种运动"}], wrap=True))
+        self.assertEqual(prose.review("s6", path), 1)        # JSON inside prose and fences
+
+    def test_a_long_session_is_read_in_parts_and_nothing_is_lost(self):
+        lines = [entry("user", f"第{n}条：" + "很长的内容" * 1500) for n in range(16)]
+        path = self.write_transcript(lines, "long.jsonl")
+        reviewer = self.reviewer([])
+        reviewer.review("s7", path)
+        self.assertGreater(len(self.model.calls), 1)
+        sent = "".join(call[1] for call in self.model.calls)
+        for n in range(16):
+            self.assertIn(f"第{n}条", sent)                 # the beginning is not cut off
+        self.assertTrue(all(len(call[1]) <= transcript.PART_CHARS for call in self.model.calls))
+
+    def test_every_session_end_leaves_one_log_line_without_text(self):
+        reviewer = self.reviewer([])
+        reviewer.enqueue({"session_id": "x", "reason": "prompt_input_exit",
+                          "transcript_path": "C:/secret/private.jsonl"})
+        self.assertEqual(self.said[-1],
+                         "[amber memory] session ended (prompt_input_exit); reviewer off")
+        settings.set_reviewer(self.paths, True)
+        reviewer.enqueue({"session_id": "x", "reason": "../evil text",
+                          "transcript_path": "C:/secret/private.jsonl"})
+        self.assertEqual(self.said[-1],
+                         "[amber memory] session ended (?); transcript not reviewable")
+        self.assertFalse(any("private" in line for line in self.said))
 
 
 if __name__ == "__main__":

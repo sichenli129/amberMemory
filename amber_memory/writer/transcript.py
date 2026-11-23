@@ -78,14 +78,35 @@ def read_turns(path: str) -> List[Tuple[str, str]]:
     return turns
 
 
-def render(turns, *, max_chars: int = 30_000, assistant_chars: int = 600,
-           user_chars: int = 3000) -> str:
-    """The conversation as plain text for the extraction model, secrets masked,
-    newest part kept when it is too long."""
+PART_CHARS = 30_000
+
+
+def _lines(turns, assistant_chars: int, user_chars: int) -> list:
     lines = []
     for role, text in turns:
         cap = user_chars if role == "user" else assistant_chars
         short = text if len(text) <= cap else text[:cap] + " …"
         lines.append(("USER: " if role == "user" else "ASSISTANT: ") + never_store.mask(short))
-    out = "\n\n".join(lines)
-    return out[-max_chars:]
+    return lines
+
+
+def render_parts(turns, *, part_chars: int = PART_CHARS, assistant_chars: int = 600,
+                 user_chars: int = 3000) -> list:
+    """The conversation as plain text for the extraction model, secrets masked,
+    split at turn boundaries into parts of at most ``part_chars`` characters,
+    oldest first. Every turn is in exactly one part."""
+    parts, current, size = [], [], 0
+    for line in _lines(turns, assistant_chars, user_chars):
+        if current and size + len(line) + 2 > part_chars:
+            parts.append("\n\n".join(current))
+            current, size = [], 0
+        current.append(line)
+        size += len(line) + 2
+    if current:
+        parts.append("\n\n".join(current))
+    return parts
+
+
+def render(turns, **options) -> str:
+    """The whole conversation as one text (all parts joined)."""
+    return "\n\n".join(render_parts(turns, **options))

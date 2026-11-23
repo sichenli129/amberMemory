@@ -6,6 +6,8 @@
     project-off PATH       no auto-recall in this folder and below (may run unattended)
     project-on PATH        auto-recall again there (console code)
     server-status          read-only: is the memory server running, is memory ready
+    server-log [--lines N] read-only: the end of the server's log (states and counts,
+                           never message or memory text)
 
 A token is never printed. `token-new` writes it to the runtime folder's
 client_tokens/<agent>.token, where the prompt hook reads it and the setup
@@ -13,6 +15,7 @@ script copies it into the AMBER_MEMORY_TOKEN environment variable.
 """
 
 import json
+import os
 import socket
 import urllib.request
 
@@ -86,4 +89,16 @@ class ServerCommands:
             except Exception:
                 continue
         self.say(f"Memory server: running on 127.0.0.1:{port}; memory {_safe(state)}.")
+        return 0
+
+    def server_log(self, args) -> int:
+        path = os.path.join(self.paths.logs, "server.log")
+        try:
+            with open(path, encoding="utf-8", errors="replace") as fh:
+                lines = fh.readlines()
+        except OSError:
+            self.say("No server log yet.")
+            return 0
+        for line in lines[-max(1, min(args.lines, 500)):]:
+            self.say(_safe(line.rstrip("\n")))
         return 0
