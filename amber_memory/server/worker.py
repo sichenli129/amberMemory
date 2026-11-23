@@ -27,14 +27,16 @@ from concurrent.futures import Future
 from dataclasses import dataclass
 from typing import Callable, Optional
 
-from memory_system import MemoryStore, inspect_launch
+from memory_system import ActorContext, MemoryStore, inspect_launch
 
 from .. import settings
 from ..embedders import build_embedder, read_choice
 from ..paths import MemoryPaths
 
 IDLE_CLOSE_SEC = 60.0
-KEEP_WARM_SEC = 240.0
+KEEP_WARM_SEC = 120.0
+# Reads nothing private: an agent id no app uses, so it sees shared memories only.
+_KEEP_WARM_READER = ActorContext("agent", "amber-keep-warm")
 RETRY_SEC = 60.0
 
 
@@ -145,12 +147,20 @@ class MemoryWorker:
                         store = _close(store)
                     if self._keep_warm is not None:
                         try:
-                            embedder.embed_query("keep warm")   # keeps the model's pages hot
-                            self.warm_ups += 1
-                            if store is not None and settings.integration_allowed(self.paths):
+                            if settings.integration_allowed(self.paths):
+                                if store is None:
+                                    store = self._open(embedder)
+                                # A real (tiny) search, not just the model: measured
+                                # 2026-11-23, warming only the model still left the
+                                # first search after a quiet spell at 1.4 s (38 ms warm).
+                                store.agent_view(_KEEP_WARM_READER).hybrid_search(
+                                    "keep warm", limit=1)
                                 # Trusted host code: vectors for memories the owner
                                 # approved at the console (the CLI loads no model).
                                 store.sync_embeddings(limit=50)
+                            else:
+                                embedder.embed_query("keep warm")
+                            self.warm_ups += 1
                         except Exception:
                             pass                     # the next real job will report it
                     continue
