@@ -92,7 +92,7 @@ EXPECTED_SOURCE_FILES = {
     "retrieval/budget.py", "retrieval/recall.py", "retrieval/render.py",
     "store/__init__.py", "store/base.py", "store/common.py", "store/guards.py",
     "store/health.py",
-    "store/read/__init__.py", "store/read/reads.py", "store/read/agent_view.py",
+    "store/read/__init__.py", "store/read/reads.py", "store/read/agent_view.py", "store/read/evidence.py",
     "store/read/versions.py", "store/read/visibility.py", "store/read/filters.py",
     "store/write/__init__.py", "store/write/writes.py", "store/write/links.py",
     "store/write/edits.py",

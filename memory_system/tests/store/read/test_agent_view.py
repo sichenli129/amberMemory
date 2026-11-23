@@ -87,7 +87,8 @@ class BuildingViewsTests(AgentViewTestBase):
         public = {name for name in dir(self.view_a) if not name.startswith("_")}
         self.assertEqual(public, {"agent_id", "get_memory", "list_memories", "search",
                                   "vector_search", "hybrid_search", "versions",
-                                  "count_memories", "list_my_deletion_requests"})
+                                  "count_memories", "list_my_deletion_requests",
+                                  "evidence"})
 
     def test_view_returns_visible_memory_records(self):
         shared = self.memory("Fact shared with every agent.")
