@@ -112,6 +112,15 @@ needs the owner's sign-in; rerun `python -m amber_memory.bench.poison_run`).
   drops 2 in the long chat), 0 traps; a gullible model's traps are all stopped by the
   code checks. NOT run with a real model: `claude -p` returns 401 (the CLI's sign-in
   expired; the owner signs in).
-- **Item 5** needs the owner to end a session in the desktop app and read
-  `server-log`. **Item 7** (poison test) waits for the same sign-in.
+- **Item 5, confirmed 2026-11-23 19:06:** archiving a session in the desktop app
+  fires SessionEnd (reason "other"); the server logged
+  `session ended (other); reviewer off`. A session that stays open is not reviewed. **Item 7** (poison test) waits for the same sign-in.
 - Repository suite: 741 tests.
+- **Slow first search after a quiet spell** (found on the owner's PC: 1.1–1.8 s and
+  one 2 s hook timeout, while a warm search takes 38 ms): the scheduled task ran at
+  priority 7 (below normal; now 4, set on the existing task), and keep-warm warmed only
+  the model. Keep-warm now runs a real tiny search every 2 minutes as a reader with no
+  private scope. Rewriting `scripts/install_autostart.ps1` to add `-Priority 4` made
+  Windows Defender block the file (WinError 225, "contains a virus or potentially
+  unwanted software"): the owner decides in Windows Security; the agent does not change
+  Defender or reword the script to avoid detection.
