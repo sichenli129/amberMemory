@@ -17,7 +17,16 @@ local.
   Claude Code's hook JSON (`hookSpecificOutput.additionalContext`, `systemMessage`)
   or `{}`.
 - `GET /health` → `{"ok": true, "memory": "ready" | "loading" | ...}`.
-- Write tools arrive in milestone M3.
+- **Write tools (M3):** `remember(text, quote, event_date?)`,
+  `update_fact(memory_id, new_text, quote)`, `forget(memory_id, reason)`,
+  `my_requests()`, `show_evidence(memory_id)`. A write needs `quote`: the owner's
+  exact words from a message the prompt hook delivered recently; it is written
+  directly only when that message explicitly asks to remember, otherwise it waits
+  in the owner's inbox. `forget` only files a deletion request. Relay every answer
+  to the owner as it is.
+- `POST /hook/session-end` (Claude Code's `SessionEnd`) queues the after-session
+  reviewer, which is off unless the owner turned it on. It reads only `.jsonl`
+  transcripts inside Claude Code's projects folder.
 
 There are no owner tools and there never will be: approving or rejecting deletion
 requests, hard deletion, erasure, procedure approval, the owner's all-scope search

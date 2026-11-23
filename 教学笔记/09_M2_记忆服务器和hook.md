@@ -2,7 +2,7 @@
 
 > 写给 十分 看的笔记。日期：2026-11-18。状态：**代码完成、测试全过（679 个）**；还没在你的 Claude Code 里真正装上。第 4 节是你要做的步骤。
 >
-> 给 agent 看的：`../design/v0.1.0_design.md` 第 15 节，以及 `../amber_memory/server/CONNECT.md`。
+> 给 agent 看的：`../design/milestones/M2_as_built.md`，以及 `../amber_memory/server/CONNECT.md`。
 
 ---
 

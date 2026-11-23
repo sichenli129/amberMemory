@@ -35,7 +35,7 @@ folder from tests or scripts; tests use temporary folders.
 
 - Tests (conda Python, not `C:\Python314`):
   `C:\CSstuff\Minicoda3\python.exe -m unittest discover -s tests -t .`
-  (679 tests at the end of M2).
+  (725 tests at the end of M3).
 - The memory server: `python -m amber_memory.server` (127.0.0.1 only; started at
   logon by `scripts/install_autostart.ps1`). How apps connect:
   `amber_memory/server/CONNECT.md`.
@@ -68,9 +68,15 @@ folder from tests or scripts; tests use temporary folders.
   `tokens.py`, `scripts/hook_client.py`, `scripts/setup_claude_code.py`,
   `scripts/install_autostart.ps1`, owner commands `token-*`, `project-off/on`,
   `server-status`. Tested with a fake embedder and one real-model run on synthetic
-  data. NOT yet done: the owner's setup on his PC, shadow mode on real use, and
-  measurement 3 (the injection canary with Claude in Claude Code).
-- Next: M3 — holding area, write tools, never-store checks, inbox, after-session
-  reviewer (design section 7). Known for M3: an agent's shell can read the app token
-  and call `/hook/prompt` itself, so "evidence from the owner's typing" is not proof
-  against deliberate agent code (the accepted limit of design section 3).
+  data. Installed on the owner's PC 2026-11-23 (auto-recall in shadow).
+- M3: done 2026-11-23 (delegated) — `memory_system` 0.6.0 adds `view.evidence`;
+  `amber_memory/writer/` (never_store, rules, inbox, transcript, reviewer),
+  `server/write_service.py`, MCP tools `remember`/`update_fact`/`forget`/
+  `my_requests`/`show_evidence`, `/hook/session-end`, owner commands `inbox`,
+  `approve-proposal`, `reject-proposal`, `reviewer on|off`. Design record:
+  `design/milestones/M3_as_built.md`. Known limit: an agent's shell can read the app token and call
+  `/hook/prompt` itself, so the quote rule stops accidents and injected tool use,
+  not deliberate agent code (design section 3). Measurement 3 (poison test with
+  Claude) is NOT done: `claude -p` needs the owner's sign-in
+  (`python -m amber_memory.bench.poison_run`).
+- Next: M4 — the Control UI and the Librarian (design section 9).
