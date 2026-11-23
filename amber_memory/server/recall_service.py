@@ -170,7 +170,10 @@ class RecallService:
                 return "Meaning search failed this time; nothing reliable was found."
             if not result.memories:
                 return "No stored memory is relevant to this."
-            return GUARD_NOTE + result.text()
+            # Tools show each memory's id, so update_fact / forget / show_evidence
+            # can name it; the automatic hook leaves ids out to save tokens.
+            return GUARD_NOTE + block(f"{m.line}  [id {m.memory.record.id}]"
+                                      for m in result.memories)
         return self._run_tool(job)
 
     def tool_timeline(self, agent_id: str, after: str, before: str) -> str:
@@ -194,5 +197,6 @@ class RecallService:
             if not events:
                 return f"No dated events stored between {after} and {before}."
             events = sorted(events, key=lambda m: m.record.event_at)[-50:]
-            return GUARD_NOTE + block(render_line(m, now.tzinfo) for m in events)
+            return GUARD_NOTE + block(f"{render_line(m, now.tzinfo)}  [id {m.record.id}]"
+                                      for m in events)
         return self._run_tool(job)

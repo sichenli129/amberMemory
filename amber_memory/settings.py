@@ -151,6 +151,28 @@ def set_server_port(paths: MemoryPaths, port: int) -> None:
     _write(paths, server_port=port)
 
 
+# -- the after-session reviewer (M3) --------------------------------------------------
+
+DEFAULT_EXTRACTION_MODEL = "deepseek-v4-pro"
+
+
+def reviewer_enabled(paths: MemoryPaths) -> bool:
+    """Off unless the owner turned it on (it sends session text to the extraction
+    model's company); also off whenever the main switch is off."""
+    return _read(paths).get("reviewer") is True and is_enabled(paths)
+
+
+def set_reviewer(paths: MemoryPaths, on: bool) -> None:
+    if not isinstance(on, bool):
+        raise TypeError("on must be True or False")
+    _write(paths, reviewer=on)
+
+
+def extraction_model(paths: MemoryPaths) -> str:
+    value = _read(paths).get("extraction_model")
+    return value if isinstance(value, str) and value.strip() else DEFAULT_EXTRACTION_MODEL
+
+
 # -- owner timezone ---------------------------------------------------------------
 
 def stored_timezone(paths: MemoryPaths) -> str:

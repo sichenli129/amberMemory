@@ -44,9 +44,11 @@ class Unavailable(Exception):
 
 @dataclass(frozen=True)
 class Ready:
-    """What a job gets besides the store: the embedder's calibrated gate."""
+    """What a job gets besides the store: the embedder's calibrated gate, and
+    the embedder itself (the write rules compare document vectors)."""
     preset: str
     min_score: float
+    embedder: object = None
 
 
 class MemoryWorker:
@@ -127,7 +129,7 @@ class MemoryWorker:
             embedder.embed_query("warm up")          # loads the model now
         except Exception as exc:
             return self._unavailable(f"embedder not usable ({type(exc).__name__})")
-        ready = Ready(choice.preset.name, choice.preset.min_score)
+        ready = Ready(choice.preset.name, choice.preset.min_score, embedder)
         with self._lock:
             self._state, self._detail = "ready", ready.preset
         self._say(f"[amber memory] ready ({ready.preset}, "
@@ -145,6 +147,10 @@ class MemoryWorker:
                         try:
                             embedder.embed_query("keep warm")   # keeps the model's pages hot
                             self.warm_ups += 1
+                            if store is not None and settings.integration_allowed(self.paths):
+                                # Trusted host code: vectors for memories the owner
+                                # approved at the console (the CLI loads no model).
+                                store.sync_embeddings(limit=50)
                         except Exception:
                             pass                     # the next real job will report it
                     continue
