@@ -12,18 +12,36 @@ a message, and at most MAX_SESSIONS are kept (oldest first out). A server
 restart forgets everything, which only means one turn without the previous
 message and possibly one repeated memory.
 
-M3 extends this with the holding area of typed messages (topic 4/6).
+- the holding area (M3, topics 4 and 6): the owner's last MAX_HELD typed
+  messages with the time they arrived. A write tool must quote one of them;
+  only a message that a saved memory cites is ever written to disk.
 """
 
 import threading
 import time
-from collections import OrderedDict
+import unicodedata
+from collections import OrderedDict, deque
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from typing import Optional
 
 TTL_SEC = 24 * 3600
 MAX_SESSIONS = 200
 MAX_GIVEN = 500
+MAX_HELD = 50
+MIN_QUOTE_CHARS = 4
+
+
+def normalize(text: str) -> str:
+    """For matching a quote: NFKC, case-folded, whitespace collapsed."""
+    return " ".join(unicodedata.normalize("NFKC", text).casefold().split())
+
+
+@dataclass(frozen=True)
+class HeldMessage:
+    session_id: str
+    text: str
+    received_at: datetime          # UTC
 
 
 @dataclass
@@ -31,6 +49,7 @@ class Session:
     previous: Optional[str] = None
     given: set = field(default_factory=set)
     seen: float = 0.0
+    held: deque = field(default_factory=lambda: deque(maxlen=MAX_HELD))
 
 
 class SessionBook:
@@ -59,9 +78,34 @@ class SessionBook:
         with self._lock:
             return frozenset(self._get(session_id).given)
 
-    def record_message(self, session_id: str, message: str) -> None:
+    def record_message(self, session_id: str, message: str, *, now=None) -> None:
         with self._lock:
-            self._get(session_id).previous = message
+            session = self._get(session_id)
+            session.previous = message
+            session.held.append(HeldMessage(session_id, message,
+                                            now or datetime.now(timezone.utc)))
+
+    def find_quote(self, quote: str) -> Optional[HeldMessage]:
+        """The newest held owner message, in any live session, that contains
+        ``quote`` (after normalize). None if the quote is too short or absent.
+        An MCP tool call does not say which Claude Code session it belongs to,
+        so every live session's messages are searched."""
+        if not isinstance(quote, str):
+            return None
+        wanted = normalize(quote)
+        if len(wanted) < MIN_QUOTE_CHARS:
+            return None
+        with self._lock:
+            now = self._clock()
+            best = None
+            for session in self._sessions.values():
+                if now - session.seen > self._ttl:
+                    continue
+                for held in session.held:
+                    if wanted in normalize(held.text) and \
+                            (best is None or held.received_at > best.received_at):
+                        best = held
+            return best
 
     def record_given(self, session_id: str, memory_ids) -> None:
         with self._lock:
