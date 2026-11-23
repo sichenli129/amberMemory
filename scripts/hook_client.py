@@ -1,8 +1,10 @@
 """Claude Code's prompt hook: forward the typed message to the memory server.
 
-Configured as a `command` hook on the UserPromptSubmit event (all projects):
+Configured as `command` hooks (all projects):
 
-    python C:\\amberMemory\\scripts\\hook_client.py claude-code
+    UserPromptSubmit:  python -I -S scripts/hook_client.py claude-code
+    SessionEnd:        python -I -S scripts/hook_client.py claude-code session-end
+                       (tells the server a session ended; prints nothing)
 
 Claude Code sends the event as JSON on stdin (prompt, session_id, cwd, ...).
 This script posts it to http://127.0.0.1:<port>/hook/prompt with the app's
@@ -47,14 +49,14 @@ def _port(home: str) -> int:
     return DEFAULT_PORT
 
 
-def _post(port: int, token: str, body: bytes) -> bytes:
+def _post(port: int, token: str, body: bytes, endpoint: str = "/hook/prompt") -> bytes:
     """One HTTP/1.1 POST to the local server over a plain socket.
 
     Deliberately not urllib: importing it (http.client, email, ssl, ...) costs
     a few hundred milliseconds on every message. The server is on this PC, so
     no proxy, TLS or redirect handling is needed. Raises on anything unexpected.
     """
-    head = (f"POST /hook/prompt HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n"
+    head = (f"POST {endpoint} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n"
             f"Authorization: Bearer {token}\r\nContent-Type: application/json\r\n"
             f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n").encode("ascii")
     with socket.create_connection(("127.0.0.1", port), timeout=TIMEOUT_SEC) as sock:
@@ -88,8 +90,14 @@ def _unchunk(data: bytes) -> bytes:
     return b"".join(out)
 
 
+ENDPOINTS = {"prompt": "/hook/prompt", "session-end": "/hook/session-end"}
+
+
 def main(argv) -> int:
     agent = argv[1] if len(argv) > 1 else "claude-code"
+    endpoint = ENDPOINTS.get(argv[2] if len(argv) > 2 else "prompt")
+    if endpoint is None:
+        return 0
     if not agent.replace("-", "").replace("_", "").replace(".", "").isalnum():
         return 0
     home = _home()
@@ -99,8 +107,8 @@ def main(argv) -> int:
         body = sys.stdin.buffer.read()
         if not token or not body:
             return 0
-        answer = json.loads(_post(_port(home), token, body).decode("utf-8"))
-        if isinstance(answer, dict) and answer:
+        answer = json.loads(_post(_port(home), token, body, endpoint).decode("utf-8"))
+        if endpoint == ENDPOINTS["prompt"] and isinstance(answer, dict) and answer:
             sys.stdout.buffer.write(json.dumps(answer, ensure_ascii=False).encode("utf-8"))
     except Exception:
         pass                                   # never affect the prompt

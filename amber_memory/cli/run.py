@@ -24,6 +24,8 @@
     python -m amber_memory project-off PATH | project-on PATH   per-project auto-recall
     python -m amber_memory token-new AGENT | token-revoke AGENT | tokens
     python -m amber_memory server-status is the memory server running
+    python -m amber_memory inbox | approve-proposal ID | reject-proposal ID
+    python -m amber_memory reviewer on|off   the after-session reviewer
     python -m amber_memory requests      agents' deletion requests
     python -m amber_memory supersessions agents' recent supersessions (review)
     python -m amber_memory approve REQUEST_ID --reason "..."
@@ -75,9 +77,11 @@ _HUMAN_ONLY = frozenset({
     # M2: who may call the server, and turning a project's auto-recall back on.
     # (`project-off` only turns something off, so it may run unattended.)
     "token-new", "token-revoke", "project-on",
+    # M3: writing a proposal as a memory, dropping one, starting the reviewer.
+    "approve-proposal", "reject-proposal", "reviewer",
 })
 # Commands that show their own preview and ask for their own code.
-_OWN_PREVIEW = frozenset({"approve", "embed", "add"})
+_OWN_PREVIEW = frozenset({"approve", "embed", "add", "approve-proposal"})
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -156,6 +160,13 @@ def _parser() -> argparse.ArgumentParser:
     tr.add_argument("agent_id")
     sub.add_parser("tokens", help="read-only: which apps have a token (no secrets)")
     sub.add_parser("server-status", help="read-only: is the memory server running")
+    sub.add_parser("inbox", help="read-only: proposed memories waiting for you")
+    ap = sub.add_parser("approve-proposal", help="save a proposed memory")
+    ap.add_argument("proposal_id")
+    rp = sub.add_parser("reject-proposal", help="drop a proposed memory")
+    rp.add_argument("proposal_id")
+    rv = sub.add_parser("reviewer", help="the after-session reviewer")
+    rv.add_argument("state", choices=["on", "off"])
     sp = sub.add_parser("supersessions", help="read-only: agents' recent supersessions")
     sp.add_argument("--limit", type=int, default=20)
     r = sub.add_parser("requests", help="agents' deletion requests")
@@ -191,6 +202,8 @@ _DISPATCH = {
     "project-off": "project_off", "project-on": "project_on",
     "token-new": "token_new", "token-revoke": "token_revoke", "tokens": "tokens",
     "server-status": "server_status",
+    "inbox": "inbox", "approve-proposal": "approve_proposal",
+    "reject-proposal": "reject_proposal", "reviewer": "reviewer",
 }
 
 
@@ -203,7 +216,9 @@ def main(argv=None, *, home: Optional[str] = None, out: Optional[TextIO] = None,
     args = _parser().parse_args(argv)
     cli = _Cli(resolve_paths(home), out, console)
     try:
-        if args.command in _HUMAN_ONLY:
+        # Turning the reviewer OFF only stops data leaving, so it may run unattended.
+        turning_off = args.command == "reviewer" and args.state == "off"
+        if args.command in _HUMAN_ONLY and not turning_off:
             cli.mirror = True
             if args.command not in _OWN_PREVIEW:
                 # approve and embed show their own preview and ask for their own code.

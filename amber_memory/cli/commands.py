@@ -24,6 +24,7 @@ from .setting_commands import SettingCommands
 from .console import _safe, _short
 from .recall_commands import RecallCommands
 from .server_commands import ServerCommands
+from .inbox_commands import InboxCommands
 from .vector_commands import VectorCommands
 
 
@@ -35,7 +36,7 @@ def _cmd_id() -> str:
 
 
 class _Cli(VectorCommands, RecallCommands, AddCommands, SettingCommands,
-           ServerCommands):
+           ServerCommands, InboxCommands):
     def __init__(self, paths: MemoryPaths, out: TextIO, console):
         self.paths = paths
         self.out = out

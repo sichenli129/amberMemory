@@ -35,6 +35,9 @@ class SettingCommands:
         now = owner_now(self.paths)
         self.say(f"Timezone:     {settings.stored_timezone(self.paths)} "
                  f"(owner's time now: {now.strftime('%Y-%m-%d %H:%M %z')})")
+        from ..writer.inbox import Inbox
+        self.say("Reviewer:     " + ("on" if settings.reviewer_enabled(self.paths) else "off"))
+        self.say(f"Inbox:        {Inbox(self.paths).count()} proposal(s) waiting")
 
     def auto_recall(self, args) -> int:
         settings.set_auto_recall(self.paths, args.mode)

@@ -99,9 +99,34 @@ class HttpTests(LiveServerBase):
                     return names, found.content[0].text, private.content[0].text
 
         names, found, private = asyncio.run(run())
-        self.assertEqual(names, ["recall", "timeline"])            # read tools only
+        self.assertEqual(names, ["forget", "my_requests", "recall", "remember",
+                                 "show_evidence", "timeline", "update_fact"])
         self.assertIn("latte", found)
+        self.assertIn("[id ", found)                # tools show ids for update/forget
         self.assertNotIn("Penang", private)        # another agent's private memory
+
+    def test_remember_over_mcp_needs_a_message_the_hook_saw(self):
+        from mcp import ClientSession
+        from mcp.client.streamable_http import streamablehttp_client
+
+        async def call(text, quote):
+            async with streamablehttp_client(
+                    f"http://127.0.0.1:{self.port}/mcp",
+                    headers={"Authorization": f"Bearer {self.token}"}) as (read, write, _):
+                async with ClientSession(read, write) as session:
+                    await session.initialize()
+                    result = await session.call_tool("remember", {"text": text, "quote": quote})
+                    return result.content[0].text
+
+        self.assertIn("must be the user's own words",
+                      asyncio.run(call("我对花生过敏", "我对花生过敏")))
+        self.http("/hook/prompt", self.payload("记住：我对花生过敏，吃了会起疹子"))
+        self.assertTrue(asyncio.run(call("我对花生过敏", "我对花生过敏")).startswith("Saved"))
+
+    def test_the_session_end_endpoint_answers_at_once(self):
+        status, answer = self.http("/hook/session-end",
+                                   {"session_id": "s1", "transcript_path": "C:/nowhere.jsonl"})
+        self.assertEqual((status, answer), (200, {}))
 
 
 class HookClientTests(LiveServerBase):
@@ -118,6 +143,16 @@ class HookClientTests(LiveServerBase):
         answer = json.loads(out)
         self.assertIn("latte", answer["hookSpecificOutput"]["additionalContext"])
         self.assertIn("1 memory added", answer["systemMessage"])
+
+    def test_the_session_end_call_prints_nothing(self):
+        environment = dict(os.environ, AMBER_MEMORY_HOME=self.home)
+        done = subprocess.run([sys.executable, HOOK, "claude-code", "session-end"],
+                              input=json.dumps({"session_id": "s1"}).encode(),
+                              capture_output=True, env=environment, timeout=30)
+        self.assertEqual((done.returncode, done.stdout), (0, b""))
+        done = subprocess.run([sys.executable, HOOK, "claude-code", "no-such-endpoint"],
+                              input=b"{}", capture_output=True, env=environment, timeout=30)
+        self.assertEqual((done.returncode, done.stdout), (0, b""))
 
     def test_nothing_to_add_prints_nothing(self):
         code, out, _ = self.run_hook(self.payload("哈哈哈"))

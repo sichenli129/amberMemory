@@ -23,6 +23,7 @@ def main() -> int:
     from .app import build_app
     from .recall_service import RecallService
     from .worker import KEEP_WARM_SEC, MemoryWorker
+    from ..writer.reviewer import Reviewer
 
     paths = resolve_paths()
     os.makedirs(paths.logs, exist_ok=True)
@@ -34,7 +35,8 @@ def main() -> int:
     # Always-on: keep the database open and the model warm (worker.py explains why).
     worker = MemoryWorker(paths, idle_close=None, keep_warm=KEEP_WARM_SEC, say=log.info)
     service = RecallService(worker, say=log.info)
-    app = build_app(service, TokenBook(paths), port)
+    reviewer = Reviewer(worker, say=log.info)
+    app = build_app(service, TokenBook(paths), port, reviewer=reviewer)
     worker.start()
     log.info("starting on 127.0.0.1:%s (home %s)", port, paths.home)
     try:
@@ -42,6 +44,7 @@ def main() -> int:
         uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning",
                     access_log=False, log_config=None)
     finally:
+        reviewer.stop()
         worker.stop()
         log.info("stopped")
     return 0
