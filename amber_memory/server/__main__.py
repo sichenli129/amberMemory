@@ -22,7 +22,7 @@ def main() -> int:
     from ..tokens import TokenBook
     from .app import build_app
     from .recall_service import RecallService
-    from .worker import MemoryWorker
+    from .worker import KEEP_WARM_SEC, MemoryWorker
 
     paths = resolve_paths()
     os.makedirs(paths.logs, exist_ok=True)
@@ -31,7 +31,8 @@ def main() -> int:
                         format="%(asctime)s %(levelname)s %(message)s")
     log = logging.getLogger("amber_memory.server")
     port = settings.server_port(paths)
-    worker = MemoryWorker(paths, say=log.info)
+    # Always-on: keep the database open and the model warm (worker.py explains why).
+    worker = MemoryWorker(paths, idle_close=None, keep_warm=KEEP_WARM_SEC, say=log.info)
     service = RecallService(worker, say=log.info)
     app = build_app(service, TokenBook(paths), port)
     worker.start()

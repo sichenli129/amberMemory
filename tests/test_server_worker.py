@@ -69,6 +69,13 @@ class WorkerTests(ServerTestBase):
         time.sleep(0.1)
         self.assertEqual(ran, [])
 
+    def test_keep_warm_queries_the_model_when_idle_and_keeps_the_store_open(self):
+        worker = self.ready(self.worker(idle_close=None, keep_warm=0.05))
+        worker.submit(count).result(5)
+        time.sleep(0.4)
+        self.assertGreater(worker.warm_ups, 2)
+        self.assertEqual(worker.submit(count).result(5)[0], (2, 2))   # still works
+
     def test_the_database_file_is_released_when_idle(self):
         worker = self.ready(self.worker(idle_close=0.1))
         worker.submit(count).result(5)

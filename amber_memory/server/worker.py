@@ -8,8 +8,13 @@ large (about 1–2.5 GB, 30–40 s to load), so the server has exactly one worke
   returned through a ``concurrent.futures.Future``;
 - a caller that stops waiting cancels its job if it has not started yet, so a
   slow moment never piles up stale work;
-- the store is closed after IDLE_CLOSE_SEC without a job, so the owner's
-  commands (upgrade, start-over, backups) are not blocked by an open file.
+- the always-on server keeps the store open (``idle_close=None``) and, when
+  idle, sends the model a tiny query every KEEP_WARM_SEC: measured on the
+  owner's PC (2026-11-23), the first message after several idle minutes took
+  over 2 s (past the hook's deadline) while a warm one took about 30 ms, because
+  Windows lets an idle model's memory go cold. Stop the server before the
+  owner's `upgrade` or `start-over` (they need the file free). With a number,
+  ``idle_close`` closes the store after that many idle seconds instead.
 
 The worker never decides what is allowed; it re-checks ``integration_allowed``
 (switch ON and database healthy) before every job and refuses otherwise.
@@ -29,6 +34,7 @@ from ..embedders import build_embedder, read_choice
 from ..paths import MemoryPaths
 
 IDLE_CLOSE_SEC = 60.0
+KEEP_WARM_SEC = 240.0
 RETRY_SEC = 60.0
 
 
@@ -44,12 +50,16 @@ class Ready:
 
 
 class MemoryWorker:
-    def __init__(self, paths: MemoryPaths, *, build=None, idle_close: float = IDLE_CLOSE_SEC,
+    def __init__(self, paths: MemoryPaths, *, build=None,
+                 idle_close: Optional[float] = IDLE_CLOSE_SEC,
+                 keep_warm: Optional[float] = None,
                  retry: float = RETRY_SEC, say: Callable[[str], None] = print):
         self.paths = paths
         self._build = build or (lambda choice: build_embedder(
             choice, secrets_path=paths.secrets))
         self._idle_close, self._retry, self._say = idle_close, retry, say
+        self._keep_warm = keep_warm
+        self.warm_ups = 0                      # keep-warm queries sent (for tests)
         self._lock = threading.Lock()
         self._jobs: "queue.Queue[Optional[tuple]]" = queue.Queue()
         self._thread: Optional[threading.Thread] = None
@@ -123,12 +133,20 @@ class MemoryWorker:
         self._say(f"[amber memory] ready ({ready.preset}, "
                   f"{time.perf_counter() - started:.0f} s to load)")
         store = None
+        wait = min(t for t in (self._idle_close, self._keep_warm, 3600.0) if t is not None)
         try:
             while True:
                 try:
-                    item = self._jobs.get(timeout=self._idle_close)
+                    item = self._jobs.get(timeout=wait)
                 except queue.Empty:
-                    store = _close(store)
+                    if self._idle_close is not None:
+                        store = _close(store)
+                    if self._keep_warm is not None:
+                        try:
+                            embedder.embed_query("keep warm")   # keeps the model's pages hot
+                            self.warm_ups += 1
+                        except Exception:
+                            pass                     # the next real job will report it
                     continue
                 if item is None:
                     return
