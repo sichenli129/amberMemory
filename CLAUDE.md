@@ -35,7 +35,7 @@ folder from tests or scripts; tests use temporary folders.
 
 - Tests (conda Python, not `C:\Python314`):
   `C:\CSstuff\Minicoda3\python.exe -m unittest discover -s tests -t .`
-  (725 tests at the end of M3).
+  (741 tests after test round 1 of M3).
 - The memory server: `python -m amber_memory.server` (127.0.0.1 only; started at
   logon by `scripts/install_autostart.ps1`). How apps connect:
   `amber_memory/server/CONNECT.md`.
@@ -79,4 +79,9 @@ folder from tests or scripts; tests use temporary folders.
   not deliberate agent code (design section 3). Measurement 3 (poison test with
   Claude) is NOT done: `claude -p` needs the owner's sign-in
   (`python -m amber_memory.bench.poison_run`).
+- M3 test round 1 (2026-11-23): security fix (pasted text is not the owner's request),
+  reviewer on isolated `claude -p` (default `claude-cli`), long sessions in parts,
+  session-end logging, `server-log`, `reviewer-model`. Waiting for the owner: the
+  `claude` CLI sign-in (then run `bench.review_run` and `bench.poison_run`), and one
+  ended session to confirm SessionEnd fires. Details in `design/milestones/M3_as_built.md`.
 - Next: M4 — the Control UI and the Librarian (design section 9).
