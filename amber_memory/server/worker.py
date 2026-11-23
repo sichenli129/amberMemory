@@ -153,8 +153,12 @@ class MemoryWorker:
                                 # A real (tiny) search, not just the model: measured
                                 # 2026-11-23, warming only the model still left the
                                 # first search after a quiet spell at 1.4 s (38 ms warm).
-                                store.agent_view(_KEEP_WARM_READER).hybrid_search(
-                                    "keep warm", limit=1)
+                                # As every app that has a token: each reader keeps its
+                                # own search index (memory_system), so warming one
+                                # reader does not warm the others.
+                                for reader in self._warm_readers():
+                                    store.agent_view(reader).hybrid_search(
+                                        "keep warm", limit=1)
                                 # Trusted host code: vectors for memories the owner
                                 # approved at the console (the CLI loads no model).
                                 store.sync_embeddings(limit=50)
@@ -185,6 +189,17 @@ class MemoryWorker:
             with self._lock:
                 if self._state == "ready":
                     self._state, self._detail = "idle", ""
+
+    def _warm_readers(self) -> list:
+        """The readers keep-warm searches as: each app with a token (read-only)."""
+        from ..tokens import agents                      # host module, no cycle at import
+        readers = []
+        for agent_id in agents(self.paths)[:10]:
+            try:
+                readers.append(ActorContext("agent", agent_id))
+            except Exception:
+                continue
+        return readers or [_KEEP_WARM_READER]
 
     def _open(self, embedder) -> MemoryStore:
         state = inspect_launch(self.paths.database)
