@@ -21,8 +21,8 @@ the port from settings.json ("server_port"), else 47330.
 
 import json
 import os
+import socket
 import sys
-import urllib.request
 
 TIMEOUT_SEC = 2.5
 DEFAULT_PORT = 47330
@@ -47,6 +47,47 @@ def _port(home: str) -> int:
     return DEFAULT_PORT
 
 
+def _post(port: int, token: str, body: bytes) -> bytes:
+    """One HTTP/1.1 POST to the local server over a plain socket.
+
+    Deliberately not urllib: importing it (http.client, email, ssl, ...) costs
+    a few hundred milliseconds on every message. The server is on this PC, so
+    no proxy, TLS or redirect handling is needed. Raises on anything unexpected.
+    """
+    head = (f"POST /hook/prompt HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n"
+            f"Authorization: Bearer {token}\r\nContent-Type: application/json\r\n"
+            f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n").encode("ascii")
+    with socket.create_connection(("127.0.0.1", port), timeout=TIMEOUT_SEC) as sock:
+        sock.settimeout(TIMEOUT_SEC)
+        sock.sendall(head + body)
+        chunks = []
+        while True:
+            chunk = sock.recv(65536)
+            if not chunk:
+                break
+            chunks.append(chunk)
+    raw = b"".join(chunks)
+    header, _, payload = raw.partition(b"\r\n\r\n")
+    status = header.split(b"\r\n", 1)[0].split()
+    if len(status) < 2 or status[1] != b"200":
+        raise OSError("server refused")
+    if b"transfer-encoding: chunked" in header.lower():
+        payload = _unchunk(payload)
+    return payload
+
+
+def _unchunk(data: bytes) -> bytes:
+    out = []
+    while data:
+        size_line, _, rest = data.partition(b"\r\n")
+        size = int(size_line.split(b";")[0], 16)
+        if size == 0:
+            break
+        out.append(rest[:size])
+        data = rest[size + 2:]
+    return b"".join(out)
+
+
 def main(argv) -> int:
     agent = argv[1] if len(argv) > 1 else "claude-code"
     if not agent.replace("-", "").replace("_", "").replace(".", "").isalnum():
@@ -58,14 +99,7 @@ def main(argv) -> int:
         body = sys.stdin.buffer.read()
         if not token or not body:
             return 0
-        request = urllib.request.Request(
-            f"http://127.0.0.1:{_port(home)}/hook/prompt", data=body, method="POST",
-            headers={"Authorization": f"Bearer {token}",
-                     "Content-Type": "application/json"})
-        # No proxies: the server is on this PC.
-        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        with opener.open(request, timeout=TIMEOUT_SEC) as response:
-            answer = json.loads(response.read().decode("utf-8"))
+        answer = json.loads(_post(_port(home), token, body).decode("utf-8"))
         if isinstance(answer, dict) and answer:
             sys.stdout.buffer.write(json.dumps(answer, ensure_ascii=False).encode("utf-8"))
     except Exception:
