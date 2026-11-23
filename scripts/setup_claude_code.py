@@ -121,6 +121,28 @@ def claude_cli():
     return found
 
 
+def our_hooks() -> dict:
+    """The hook entries amber memory adds: every prompt, and the end of a session
+    (the latter only tells the server; the reviewer is off unless turned on)."""
+    return {
+        "UserPromptSubmit": {"hooks": [{"type": "command", "command": hook_command(),
+                                        "timeout": 3}]},
+        "SessionEnd": {"hooks": [{"type": "command",
+                                  "command": hook_command() + " session-end", "timeout": 2}]},
+    }
+
+
+def install_hooks(data: dict, hooks: dict, rules: list) -> dict:
+    """Add our hooks and deny rules to a settings dict; replace older copies of
+    ours; keep everything else."""
+    section = data.setdefault("hooks", {})
+    for event, hook in hooks.items():
+        section[event] = [e for e in section.get(event, []) if not our_hook(e)] + [hook]
+    deny = data.setdefault("permissions", {}).setdefault("deny", [])
+    deny.extend(r for r in rules if r not in deny)
+    return data
+
+
 def our_hook(entry) -> bool:
     return isinstance(entry, dict) and any(
         isinstance(h, dict) and "hook_client.py" in str(h.get("command", ""))
@@ -160,17 +182,15 @@ def setup() -> int:
             print("   " + (result.stdout or result.stderr).strip().replace("\n", "\n   "))
 
     data = load_json(USER_SETTINGS)
-    hook = {"hooks": [{"type": "command", "command": hook_command(), "timeout": 3}]}
     rules = deny_rules(paths.home)
-    print(f"\n4. In {USER_SETTINGS}:\n   hooks.UserPromptSubmit += "
-          f"{json.dumps(hook)}\n   permissions.deny += {rules}")
+    hooks = our_hooks()
+    print(f"\n4. In {USER_SETTINGS}:")
+    for event, hook in hooks.items():
+        print(f"   hooks.{event} += {json.dumps(hook)}")
+    print(f"   permissions.deny += {rules}")
     if ask("   Apply?"):
         backup(USER_SETTINGS)
-        entries = [e for e in data.setdefault("hooks", {}).get("UserPromptSubmit", [])
-                   if not our_hook(e)]
-        data["hooks"]["UserPromptSubmit"] = entries + [hook]
-        deny = data.setdefault("permissions", {}).setdefault("deny", [])
-        deny.extend(r for r in rules if r not in deny)
+        install_hooks(data, hooks, rules)
         save_json(USER_SETTINGS, data)
         print("   Done.")
 
@@ -211,10 +231,11 @@ def remove() -> int:
         data = load_json(USER_SETTINGS)
         backup(USER_SETTINGS)
         hooks = data.get("hooks", {})
-        if "UserPromptSubmit" in hooks:
-            hooks["UserPromptSubmit"] = [e for e in hooks["UserPromptSubmit"] if not our_hook(e)]
-            if not hooks["UserPromptSubmit"]:
-                del hooks["UserPromptSubmit"]
+        for event in ("UserPromptSubmit", "SessionEnd"):
+            if event in hooks:
+                hooks[event] = [e for e in hooks[event] if not our_hook(e)]
+                if not hooks[event]:
+                    del hooks[event]
         deny = data.get("permissions", {}).get("deny")
         if isinstance(deny, list):
             data["permissions"]["deny"] = [r for r in deny if r not in deny_rules(paths.home)]

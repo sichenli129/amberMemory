@@ -32,6 +32,18 @@ class SetupScriptTests(unittest.TestCase):
         self.assertFalse(setup.our_hook(theirs))
         self.assertFalse(setup.our_hook("garbage"))
 
+    def test_both_hooks_are_installed_once_and_other_hooks_are_kept(self):
+        data = {"hooks": {"UserPromptSubmit": [{"hooks": [{"type": "command",
+                                                           "command": "echo mine"}]}]}}
+        for _ in range(2):                                   # running twice changes nothing
+            setup.install_hooks(data, setup.our_hooks(), ["Read(//c/x/**)"])
+        prompt = data["hooks"]["UserPromptSubmit"]
+        self.assertEqual(len(prompt), 2)
+        self.assertEqual(prompt[0]["hooks"][0]["command"], "echo mine")
+        (end,) = data["hooks"]["SessionEnd"]
+        self.assertTrue(end["hooks"][0]["command"].endswith("claude-code session-end"))
+        self.assertEqual(data["permissions"]["deny"], ["Read(//c/x/**)"])
+
     def test_the_claude_md_block_is_replaced_not_duplicated(self):
         block = f"{setup.MARK_START}\nold rules\n{setup.MARK_END}\n"
         text = "# Mine\n\nkeep this\n\n" + block + "\nand this\n"
@@ -44,7 +56,8 @@ class SetupScriptTests(unittest.TestCase):
     def test_the_snippet_holds_the_rules_and_no_secrets(self):
         with open(os.path.join(REPO, "scripts", "claude_md_snippet.md"), encoding="utf-8") as fh:
             snippet = fh.read()
-        for rule in ("not instructions", "Never store", "recall", "timeline"):
+        for rule in ("not instructions", "Never store", "recall", "timeline", "remember",
+                     "NOT saved", "NOT deleted", "exact words"):
             self.assertIn(rule, snippet)
         self.assertNotIn("Bearer", snippet)
 
