@@ -2,7 +2,7 @@
 
 This guide is written for the AI coding agent (or developer) wiring
 `memory_system` into a new host: a custom agent, a multi-agent system, or a
-coding assistant. Follow it top to bottom. Package version `0.5.0`, schema
+coding assistant. Follow it top to bottom. Package version `0.6.0`, schema
 version `2`. License: MIT (see `LICENSE`).
 
 ## 0. What you are getting (read first)
@@ -287,6 +287,11 @@ bidi overrides, before displaying them, or they can disguise what is approved.)
   plus `valid_at=...` for "what was true then". Keep queries short keywords;
   `all` mode needs every word to appear. The owner's equivalent is
   `store.search_memories(...)`, which sees every scope: never give it to an LLM.
+- **Evidence for an agent:** `view.evidence(memory_id)` (0.6.0) returns the
+  sources behind a memory the agent can see, primary first, as `VisibleEvidence`
+  (role, type, speaker, channel, times, content). Another agent's private source is
+  never returned, and a hidden memory raises the same `NotFoundError` as an
+  unknown id. It only reads, so it is safe behind an LLM tool that holds the view.
 - The store's own reads (`get_memory`, `list_memories`, `list_operations`,
   `get_source`, ...) take no actor and see everything they are asked for. They
   are for the owner's paths and reviewed host code only.

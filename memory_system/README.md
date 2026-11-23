@@ -5,7 +5,7 @@ provenance, typed history links, owner-governed lifecycle, single- and
 multi-agent scopes, an agent deletion-request inbox, and an append-only audit
 ledger, plus bilingual (Chinese–English) full-text search, meaning (vector)
 search with a host-supplied embedder, merged search, and `recall`: from a chat
-message to the few memories worth putting in a prompt. Version `0.5.0` (schema
+message to the few memories worth putting in a prompt. Version `0.6.0` (schema
 version 2). MIT licensed — see `LICENSE`.
 
 **Wiring it into an agent host? Read `INTEGRATION.md`.**
@@ -60,7 +60,7 @@ repository, not shipped with this folder):
 | `retrieval/render.py` | How a recalled memory becomes one safe prompt line, dated in the owner's timezone |
 | **`store/`** | **`MemoryStore`, the only normal gateway to the tables** |
 | `store/base.py`, `common.py`, `guards.py`, `health.py` | Connection and atomic audited mutations; shared record builders; the permission model; the deep health check |
-| `store/read/` | `reads` (structured reads), `visibility` (hiding and agent-scope rules), `filters` (field and time filters), `versions` (every visible version of a fact), `agent_view` (privacy-filtered reads for one agent) |
+| `store/read/` | `reads` (structured reads), `visibility` (hiding and agent-scope rules), `filters` (field and time filters), `versions` (every visible version of a fact), `agent_view` (privacy-filtered reads for one agent), `evidence` (the sources behind a memory, as one agent may see them; 0.6.0) |
 | `store/write/` | `writes` (sources, memories, evidence), `links` (typed links, supersession), `edits` (corrections, metadata, expiry, approval, archive, soft delete) |
 | `store/delete/` | `deletion_requests` (agents ask, the owner decides), `deletion` (owner-only hard deletion and source erasure) |
 | `store/search/` | `fulltext` (in-memory FTS5 index), `embeddings` (derived vectors), `vector` (meaning search), `hybrid` (merged search, fail-soft) |

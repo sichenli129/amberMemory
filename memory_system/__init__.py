@@ -15,7 +15,7 @@ Typical use:
 """
 
 # Package (code) version, independent of the database SCHEMA_VERSION.
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 from .errors import (
     AuthorizationError,
@@ -61,6 +61,7 @@ from .retrieval.recall import RecalledMemory, RecallResult, recall
 from .retrieval.router import Route, route
 from .schema import SCHEMA_VERSION
 from .store import AgentReadView, MemoryStore
+from .store.read.evidence import VisibleEvidence
 
 __all__ = [
     "__version__",
@@ -106,6 +107,7 @@ __all__ = [
     "SourceRecord",
     "SearchHit",
     "SupersessionRecord",
+    "VisibleEvidence",
     "VisibleMemory",
     # errors
     "MemorySystemError",

@@ -127,6 +127,12 @@ class AgentReadView:
         return self._store._version_families(memory_ids, self._agent_id, hidden,
                                              params, valid_at)
 
+    def evidence(self, memory_id: str, *, include_history: bool = False):
+        """The original words behind a memory this agent can see: its sources,
+        primary first, without other agents' private sources (evidence.py)."""
+        from .evidence import visible_evidence
+        return visible_evidence(self, memory_id, include_history=include_history)
+
     def count_memories(self) -> int:
         """How many current memories this agent can see."""
         conn = self._store._require_open()

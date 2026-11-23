@@ -135,7 +135,7 @@ class DistributionFilesTests(unittest.TestCase):
 
     def test_package_version_is_semantic_and_separate_from_schema(self):
         self.assertRegex(memory_system.__version__, r"^\d+\.\d+\.\d+$")
-        self.assertEqual(memory_system.__version__, "0.5.0")
+        self.assertEqual(memory_system.__version__, "0.6.0")
         self.assertIsInstance(memory_system.SCHEMA_VERSION, int)
 
     def test_integration_quickstart_runs(self):
