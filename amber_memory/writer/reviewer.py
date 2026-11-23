@@ -140,9 +140,10 @@ class Reviewer:
             if never_store.scan(text) or not isinstance(quote, str) or \
                     len(normalize(quote)) < 4:
                 continue
-            evidence = next((m for m in owner_messages if normalize(quote) in normalize(m)), None)
+            evidence = next((m for m in owner_messages
+                             if rules.quote_in_own_words(m, normalize(quote), normalize)), None)
             if evidence is None:
-                continue                                  # not the owner's own words
+                continue          # not the owner's own words (or only inside pasted text)
             score, similar = self.worker.submit(
                 lambda store, ready, t=text: rules.closest(
                     ready.embedder, t, [h.memory for h in store.agent_view(

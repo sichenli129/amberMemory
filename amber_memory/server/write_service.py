@@ -31,7 +31,7 @@ from ..guard import GUARD_NOTE
 from ..identity import agent_actor
 from ..writer import never_store, rules
 from ..writer.inbox import Inbox, InboxFull
-from .sessions import SessionBook
+from .sessions import SessionBook, normalize
 from .worker import MemoryWorker, Unavailable
 
 SERVER_ACTOR = ActorContext("system", "amber-server")
@@ -101,7 +101,10 @@ class WriteService:
         if held is None:
             return ("NOT saved: `quote` must be the user's own words, copied exactly from "
                     "one of their recent messages in this conversation.")
-        explicit = rules.asks_to_remember(held.text)
+        # Direct only when the request AND the quoted fact are in the owner's own
+        # words, not inside something they pasted or quoted (rules.owner_words).
+        explicit = rules.asks_to_remember(held.text) and rules.quote_in_own_words(
+            held.text, normalize(quote), normalize)
 
         def job(store, ready):
             actor = agent_actor(agent)
