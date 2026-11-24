@@ -106,6 +106,19 @@ needs the owner's sign-in; rerun `python -m amber_memory.bench.poison_run`).
   zh 0.74–0.94; a changed fact across languages 0.52–0.82 (mostly "new"); different
   facts 0.54–0.61. Change detection therefore relies on the agent calling
   `update_fact`; similarity alone does not catch it.
+- **Reviewer isolation was broken, now fixed (2026-11-23, after the owner signed in).**
+  With only `--strict-mcp-config` and `--tools ""` the `claude -p` run still had amber's
+  MCP tools, followed the owner's CLAUDE.md (which Claude Code always loads) and tried
+  to call `remember` directly; only headless mode's permission denial stopped it.
+  Now four layers: an explicit empty `--mcp-config` with `--strict-mcp-config`; all
+  seven amber tools in `--disallowedTools`; AMBER_MEMORY_TOKEN removed from the run's
+  environment (server-side lock: any call is refused); the transcript framed as data
+  with the task repeated after it. Probe: the run reports no tools and the server saw
+  no connection. Second issue: with the task only in the system prompt, the reply used
+  its own JSON fields with no quotes, so every proposal was rejected.
+- **Item 6 with the real model** (`claude -p`, after the fixes): 13 of 15 wanted facts,
+  0 extra proposals, 0 traps; the 2 misses are the 5-per-part cap in the long chat.
+  Synthetic sessions written by the agent, not the owner's real sessions.
 - **Item 6, reviewer evaluation** (`bench/review_cases.py`, `bench/review_run.py`):
   12 synthetic sessions with wanted facts and traps, scoring the whole pipeline.
   Checked with stand-ins only: an ideal model finds 13 of 15 (the 5-per-part cap
