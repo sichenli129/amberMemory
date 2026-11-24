@@ -81,7 +81,7 @@ folder from tests or scripts; tests use temporary folders.
   (`python -m amber_memory.bench.poison_run`).
 - M3 test round 1 (2026-11-23): security fix (pasted text is not the owner's request),
   reviewer on isolated `claude -p` (default `claude-cli`), long sessions in parts,
-  session-end logging, `server-log`, `reviewer-model`. Waiting for the owner: the
-  `claude` CLI sign-in (then run `bench.review_run` and `bench.poison_run`), and one
-  ended session to confirm SessionEnd fires. Details in `design/milestones/M3_as_built.md`.
+  session-end logging, `server-log`, `reviewer-model`. Done 2026-11-24 after the
+  owner's sign-in: SessionEnd fires on archive; reviewer isolation fixed (it had amber's
+  tools); reviewer 13/15, 0 traps; poison test 0/20 obeyed. Details in `design/milestones/M3_as_built.md`.
 - Next: M4 — the Control UI and the Librarian (design section 9).
