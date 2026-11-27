@@ -14,14 +14,11 @@ client_tokens/<agent>.token, where the prompt hook reads it and the setup
 script copies it into the AMBER_MEMORY_TOKEN environment variable.
 """
 
-import json
 import os
-import socket
-import urllib.request
 
 from memory_system import ValidationError
 
-from .. import settings, tokens
+from .. import server_probe, settings, tokens
 from .console import _safe
 
 
@@ -68,26 +65,11 @@ class ServerCommands:
 
     def server_status(self, args) -> int:
         port = settings.server_port(self.paths)
-        try:
-            with socket.create_connection(("127.0.0.1", port), timeout=1.0):
-                pass
-        except OSError:
+        running, state = server_probe.probe(self.paths)
+        if not running:
             self.say(f"Memory server: not running (nothing listens on 127.0.0.1:{port}).")
             return 1
-        state = "unknown (no app token to ask with)"
-        for agent in tokens.agents(self.paths):
-            try:
-                with open(tokens.client_token_path(self.paths, agent), encoding="utf-8") as fh:
-                    token = fh.read().strip()
-                request = urllib.request.Request(
-                    f"http://127.0.0.1:{port}/health",
-                    headers={"Authorization": f"Bearer {token}"})
-                opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-                with opener.open(request, timeout=2.0) as response:
-                    state = json.loads(response.read().decode("utf-8")).get("memory", "?")
-                break
-            except Exception:
-                continue
+        state = state or "unknown (no app token to ask with)"
         self.say(f"Memory server: running on 127.0.0.1:{port}; memory {_safe(state)}.")
         return 0
 
