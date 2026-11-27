@@ -71,7 +71,9 @@ def wrap_transcript(conversation: str, instructions: str = "") -> str:
 
 
 def claude_cli_extractor(model=None, *, cli=None, timeout: float = CLI_TIMEOUT_SEC):
-    def extract(system_prompt: str, conversation: str) -> str:
+    def extract(system_prompt: str, conversation: str, framed: bool = False) -> str:
+        """framed=True: ``conversation`` already holds the data framing and the
+        task after it (the Librarian, ui/librarian/); otherwise wrap_transcript."""
         command = cli or shutil.which("claude")
         if not command:
             raise ExtractorError("the `claude` command is not on PATH")
@@ -85,7 +87,8 @@ def claude_cli_extractor(model=None, *, cli=None, timeout: float = CLI_TIMEOUT_S
         environment = {k: v for k, v in os.environ.items() if k not in _DROPPED_ENV}
         environment["AMBER_MEMORY_HOOK_OFF"] = "1"
         with tempfile.TemporaryDirectory(prefix="amber_reviewer_") as empty:
-            done = subprocess.run(argv, input=wrap_transcript(conversation, system_prompt),
+            stdin = conversation if framed else wrap_transcript(conversation, system_prompt)
+            done = subprocess.run(argv, input=stdin,
                                   cwd=empty,
                                   env=environment,
                                   capture_output=True, text=True, encoding="utf-8",
@@ -101,7 +104,7 @@ def claude_cli_extractor(model=None, *, cli=None, timeout: float = CLI_TIMEOUT_S
 
 
 def deepseek_extractor(paths, model: str, *, client=None):
-    def extract(system_prompt: str, conversation: str) -> str:
+    def extract(system_prompt: str, conversation: str, framed: bool = False) -> str:
         nonlocal client
         if client is None:
             from openai import OpenAI

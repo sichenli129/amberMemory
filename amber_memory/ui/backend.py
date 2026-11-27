@@ -12,13 +12,14 @@ from memory_system import inspect_launch
 from ..owner import OwnerActionError
 from ..paths import MemoryPaths
 from .inbox_api import InboxApi
+from .librarian_api import LibrarianApi
 from .memories_api import MemoriesApi
 from .previews import PreviewBook
 from .records_api import RecordsApi
 from .status_api import StatusApi
 
 
-class Backend(StatusApi, MemoriesApi, InboxApi, RecordsApi):
+class Backend(StatusApi, MemoriesApi, InboxApi, RecordsApi, LibrarianApi):
     ACTIONS = (
         "status", "get_settings", "set_setting",
         "list_memories", "search_memories", "evidence",
@@ -27,11 +28,13 @@ class Backend(StatusApi, MemoriesApi, InboxApi, RecordsApi):
         "list_proposals", "preview_proposal", "confirm_proposal", "reject_proposal",
         "list_requests", "preview_request", "confirm_request", "reject_request",
         "recall_log", "list_backups", "backup_now", "server_log",
+        "librarian_chat", "librarian_clear", "librarian_import",
     )
 
     def __init__(self, paths: MemoryPaths):
         self._paths = paths
         self._previews = PreviewBook()
+        self._librarian_obj = None
 
     def _healthy(self) -> bool:
         return inspect_launch(self._paths.database).is_healthy
