@@ -4,7 +4,7 @@ The store trusts the ActorContext it is handed, so the real security rule is
 who may construct the owner actor:
 
 - the owner actor comes ONLY from human-authenticated paths: commands typed at
-  this PC's console (cli/) and, later, the desktop Control UI;
+  this PC's console (cli/) and clicks in the desktop Control UI (ui/);
 - every agent path (the memory server's tools and hooks) uses the agent actor
   of the calling app, named by the server from its token (for example
   "claude-code"), never chosen by an LLM. Being the source of information
@@ -23,6 +23,14 @@ def cli_owner_actor() -> ActorContext:
     """Owner authority for a command the owner typed at this PC's console.
 
     Never call this from the memory server, a tool, or any path an LLM drives.
+    """
+    return ActorContext(actor_type="owner", actor_id=OWNER_ACTOR_ID)
+
+
+def ui_owner_actor() -> ActorContext:
+    """Owner authority for a click the owner made in the desktop Control UI
+    (amber_memory/ui). The same owner; a separate name so every caller says
+    which human path it is. Never call it from the Librarian's model output.
     """
     return ActorContext(actor_type="owner", actor_id=OWNER_ACTOR_ID)
 

@@ -23,15 +23,11 @@ new memories. Like every command here, never expose it to an LLM.
 """
 
 import re
-import uuid
 from datetime import date
 
-from memory_system import schema
-
+from ..identity import cli_owner_actor
+from ..owner import notes as notes_action
 from .console import _short, new_code
-from memory_system import ValidationError
-
-from ..identity import agent_actor, cli_owner_actor
 
 MAX_NOTES = 200
 _DATED = re.compile(r"\[(\d{4}-\d{2}-\d{2})\]\s*(.*)")
@@ -79,12 +75,7 @@ class AddCommands:
                 notes = read_notes(args.file)
             else:
                 notes = [(args.text.strip(), _day(args.event) if args.event else None)]
-            if args.private_to:
-                try:
-                    agent_actor(args.private_to)
-                except ValidationError:
-                    raise ValueError(f"not a valid agent id: "
-                                     f"{_short(args.private_to, 40)!r}")
+            notes_action.check_private_to(args.private_to)
         except (ValueError, OSError) as exc:
             self.say(f"Cannot add: {exc}")
             return 1
@@ -93,14 +84,7 @@ class AddCommands:
             return 1
         scope = f"private to {args.private_to}" if args.private_to else "shared"
         with store:
-            existing = {m.text for m in store.list_memories(limit=100_000)}
-            fresh, seen = [], set()
-            for text, day in notes:
-                normalized = schema.normalize_text(text)
-                if normalized and normalized not in existing and normalized not in seen:
-                    seen.add(normalized)
-                    fresh.append((normalized, day))
-            skipped = len(notes) - len(fresh)
+            fresh, skipped = notes_action.fresh_notes(store, notes)
             if not fresh:
                 self.say("Nothing to add: every text is empty or already a memory.")
                 return 0
@@ -112,24 +96,8 @@ class AddCommands:
             if not self.confirm(new_code()):
                 self.say("Cancelled. Nothing changed.")
                 return 1
-            owner = cli_owner_actor()
-            for text, day in fresh:
-                source = store.create_source(
-                    owner, str(uuid.uuid4()), source_type="manual_import",
-                    speaker_role="user", content=text, channel="cli",
-                ).outcome_ids("source")[0]
-                fields = dict(
-                    text=text, memory_type="semantic", subject_type="user",
-                    subject_id="owner", attributed_to="user", scope_type="shared",
-                    content_mode="factual", epistemic_status="asserted",
-                    event_status="not_applicable", evidence=[(source, "primary")])
-                if day:
-                    fields.update(memory_type="episodic", event_status="completed",
-                                  event_at=day + "T00:00:00Z",
-                                  event_time_precision="day")
-                if args.private_to:
-                    fields.update(scope_type="agent_private", agent_id=args.private_to)
-                store.create_memory(owner, str(uuid.uuid4()), **fields)
+            notes_action.add_notes(store, cli_owner_actor(), fresh,
+                                   private_to=args.private_to, channel="cli")
         self.say(f"Added {len(fresh)} memory(ies). Run `embed` so meaning search "
                  "can find them.")
         return 0

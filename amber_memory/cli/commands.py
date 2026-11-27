@@ -18,6 +18,7 @@ from memory_system import (
 
 from .. import settings
 from ..identity import cli_owner_actor, agent_actor
+from ..owner import OwnerActionError, deletions
 from ..paths import MemoryPaths
 from .add_commands import AddCommands
 from .setting_commands import SettingCommands
@@ -288,49 +289,25 @@ class _Cli(VectorCommands, RecallCommands, AddCommands, SettingCommands,
         if store is None:
             return 1
         with store:
-            req = store.get_deletion_request(args.request_id)
-            if req.status != "pending":
-                self.say(f"Request is already {req.status}.")
+            try:
+                preview = deletions.preview_request(store, self.paths, args.request_id)
+            except OwnerActionError as exc:
+                self.say(str(exc))
                 return 1
-            mem = store.get_memory(req.target_memory_id, include_hidden=True)
-            self.say(f"Request:  {req.action} requested by {_safe(req.requested_by_id)}")
+            self.say(f"Request:  {preview.action} requested by {_safe(preview.requested_by)}")
             # Stored text sits on its own indented line under its label, with
             # newlines and control codes escaped, so it cannot pose as a line
             # of the preview.
             self.say("Reason:")
-            self.say(f"    {_safe(req.reason)}")
+            self.say(f"    {_safe(preview.reason)}")
             self.say("Memory:")
-            self.say(f"    {_safe(mem.text)}")
-            if mem.row_version != req.target_row_version:
-                self.say("WARNING: this memory changed since the request was filed "
-                         f"(v{req.target_row_version} -> v{mem.row_version}). "
-                         "Review the current text above.")
-            replaced = [l for l in store.list_memory_links(mem.id, direction="outgoing")
-                        if l.link_type == "supersedes"]
-            if replaced and req.action == "soft_delete":
-                self.say(f"Note: this memory replaced {len(replaced)} older version(s). "
-                         "After a soft delete the older version becomes current again "
-                         "(restoring this memory reverses that).")
-            plan = None
-            if req.action == "hard_delete":
-                plan = store.inspect_hard_delete(mem.id)
-                self.say(f"PERMANENT deletion of {len(plan.memory_group)} memory(ies); "
-                         f"{len(plan.retained_source_ids)} evidence source(s) are kept.")
-                if plan.archived_older_ids:
-                    self.say(f"{len(plan.archived_older_ids)} older version(s) this memory "
-                             "replaced will be ARCHIVED (not deleted), so they do not "
-                             "silently become current again.")
-                count = len(list_backups(self.paths.backups, self.paths.database,
-                                         database_id=store.get_database_info().database_id))
-                if count:
-                    self.say(f"WARNING: {count} backup(s) still contain this memory. "
-                             "After approving, run `prune-backups --keep 0` to purge them.")
-            if not self.confirm(req.id[:6]):
+            self.say(f"    {_safe(preview.memory_text)}")
+            for note in preview.notes:
+                self.say(note)
+            if not self.confirm(preview.request_id[:6]):
                 self.say("Cancelled. Nothing changed.")
                 return 1
-            store.approve_deletion_request(
-                cli_owner_actor(), _cmd_id(), request_id=req.id,
-                expected_version=mem.row_version, reason=args.reason, plan=plan)
+            deletions.approve_request(store, cli_owner_actor(), preview, reason=args.reason)
         self.say("Approved.")
         return 0
 
@@ -339,8 +316,8 @@ class _Cli(VectorCommands, RecallCommands, AddCommands, SettingCommands,
         if store is None:
             return 1
         with store:
-            store.reject_deletion_request(cli_owner_actor(), _cmd_id(),
-                                          request_id=args.request_id, reason=args.reason)
+            deletions.reject_request(store, cli_owner_actor(), args.request_id,
+                                     reason=args.reason)
         self.say("Rejected. The memory is visible again.")
         return 0
 
