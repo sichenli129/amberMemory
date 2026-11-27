@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- Only this folder's own files; no inline script, no event attributes, no
+       network. Memory text shown here can never run as code. -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>amber memory</title>
+  <link rel="stylesheet" href="vendor/tabler/tabler.min.css">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div class="page">
+    <aside class="navbar navbar-vertical navbar-expand" data-bs-theme="dark">
+      <div class="container-fluid">
+        <div class="navbar-brand amber-brand">
+          <span class="amber-dot" aria-hidden="true"></span>
+          <span>amber memory</span>
+        </div>
+        <div class="navbar-collapse">
+          <ul class="navbar-nav pt-3" id="nav-list"></ul>
+        </div>
+        <div class="amber-nav-foot text-secondary" id="nav-foot"></div>
+      </div>
+    </aside>
+    <div class="page-wrapper">
+      <div class="page-header">
+        <div class="container-xl">
+          <div class="row g-2 align-items-center">
+            <div class="col">
+              <div class="page-pretitle" id="page-pretitle"></div>
+              <h2 class="page-title" id="page-title"></h2>
+            </div>
+            <div class="col-auto ms-auto" id="page-actions"></div>
+          </div>
+        </div>
+      </div>
+      <div class="page-body">
+        <div class="container-xl" id="main"></div>
+      </div>
+    </div>
+  </div>
+  <div id="modal-root"></div>
+  <div class="amber-toasts" id="toasts" aria-live="polite"></div>
+
+  <script src="js/icons.js"></script>
+  <script src="js/dom.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/widgets.js"></script>
+  <script src="js/page_overview.js"></script>
+  <script src="js/page_inbox.js"></script>
+  <script src="js/page_memories.js"></script>
+  <script src="js/page_librarian.js"></script>
+  <script src="js/page_records.js"></script>
+  <script src="js/page_settings.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,53 @@
+/* amber's few additions to Tabler (vendor/tabler/tabler.min.css). */
+
+:root {
+  --amber-accent: #e8a33d;
+}
+
+body { min-height: 100vh; }
+
+.amber-brand { display: flex; align-items: center; gap: .6rem; font-weight: 600; }
+.amber-dot {
+  width: 14px; height: 14px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffd98a, var(--amber-accent) 60%, #b06d12);
+  box-shadow: 0 0 10px rgba(232, 163, 61, .55);
+}
+.navbar-vertical .nav-link.active { color: #fff; background: rgba(255, 255, 255, .06); }
+.navbar-vertical .nav-link .badge { margin-left: auto; }
+.amber-nav-foot { font-size: .75rem; padding: 1rem .75rem; margin-top: auto; }
+.navbar-vertical > .container-fluid { min-height: 100vh; flex-direction: column;
+  align-items: stretch; }
+
+/* Modals without Bootstrap's script */
+.modal.amber-open { display: block; overflow-y: auto; }
+.modal-backdrop.amber-open { opacity: .5; }
+.modal .btn-close { position: absolute; top: 1rem; right: 1rem; z-index: 2; }
+
+.amber-toasts { position: fixed; right: 1rem; bottom: 1rem; z-index: 2000;
+  display: flex; flex-direction: column; gap: .5rem; max-width: 420px; }
+.amber-toast { box-shadow: var(--tblr-box-shadow-dropdown); margin: 0;
+  background: var(--tblr-bg-surface); }
+
+.amber-quote { margin: .75rem 0; }
+.amber-quote-text {
+  margin: 0; padding: .5rem .75rem; border-left: 3px solid var(--amber-accent);
+  background: var(--tblr-bg-surface-secondary); border-radius: 4px;
+  white-space: pre-wrap; word-break: break-word; max-height: 14rem; overflow-y: auto;
+}
+.amber-memory-text { white-space: pre-wrap; word-break: break-word; }
+.amber-notes { padding-left: 1.2rem; margin: .5rem 0 0; }
+.amber-loading { padding: 2rem; text-align: center; }
+.amber-stat .h1 { margin: 0; }
+.amber-muted-row { opacity: .6; }
+.amber-actions { white-space: nowrap; }
+.amber-actions .btn + .btn { margin-left: .25rem; }
+
+/* Librarian chat */
+.amber-chat { display: flex; flex-direction: column; gap: .75rem; max-height: 52vh;
+  overflow-y: auto; padding: .25rem; }
+.amber-msg { max-width: 85%; padding: .6rem .85rem; border-radius: 10px;
+  white-space: pre-wrap; word-break: break-word; }
+.amber-msg-owner { align-self: flex-end; background: var(--tblr-primary); color: #fff; }
+.amber-msg-librarian { align-self: flex-start; background: var(--tblr-bg-surface-secondary); }
+.amber-proposal-card { border-left: 3px solid var(--amber-accent); }
+.amber-file-input { max-width: 28rem; }

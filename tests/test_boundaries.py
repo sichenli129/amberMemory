@@ -89,5 +89,29 @@ class PortabilityTests(unittest.TestCase):
         self.assertEqual(offenders, [])
 
 
+class OwnerPowerBoundaryTests(unittest.TestCase):
+    """The memory server and the writer (which the server runs) hold no owner
+    powers: they never import the owner actions, the Control UI, or the
+    owner actor constructors."""
+
+    _POWER = re.compile(r"(?:from|import)\s+[.\w]*\b(?:owner|ui)\b(?!_time)"
+                        r"|cli_owner_actor|ui_owner_actor")
+
+    def test_server_and_writer_never_reach_owner_powers(self):
+        offenders = []
+        for folder in ("server", "writer"):
+            for path, text in _python_files(os.path.join("amber_memory", folder)):
+                if self._POWER.search(text):
+                    offenders.append(path)
+        self.assertEqual(offenders, [])
+
+    def test_the_check_would_catch_it(self):
+        for line in ("from ..owner import deletions", "from ..ui.backend import Backend",
+                     "from ..identity import cli_owner_actor",
+                     "import amber_memory.ui"):
+            self.assertRegex(line, self._POWER)
+        self.assertNotRegex("from ..owner_time import owner_now", self._POWER)
+
+
 if __name__ == "__main__":
     unittest.main()
