@@ -95,9 +95,7 @@ class InboxCommands:
 
     def reviewer_model(self, args) -> int:
         name = args.name.strip()
-        ok = name == "claude-cli" or (name.startswith("claude-cli:") and len(name) > 11) \
-            or name.startswith("deepseek-")
-        if not ok or not all(ch.isalnum() or ch in "-.:_" for ch in name):
+        if not settings.valid_extraction_model(name):
             self.say("Not changed: use claude-cli, claude-cli:<model> (for example "
                      "claude-cli:sonnet), or a deepseek model name.")
             return 1

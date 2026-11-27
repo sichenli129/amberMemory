@@ -162,10 +162,24 @@ def reviewer_enabled(paths: MemoryPaths) -> bool:
     return _read(paths).get("reviewer") is True and is_enabled(paths)
 
 
+def stored_reviewer(paths: MemoryPaths) -> bool:
+    """What the owner chose, whatever the main switch says."""
+    return _read(paths).get("reviewer") is True
+
+
 def set_reviewer(paths: MemoryPaths, on: bool) -> None:
     if not isinstance(on, bool):
         raise TypeError("on must be True or False")
     _write(paths, reviewer=on)
+
+
+def valid_extraction_model(name) -> bool:
+    """claude-cli, claude-cli:<model>, or a deepseek-* model name."""
+    if not isinstance(name, str):
+        return False
+    name = name.strip()
+    ok = name == "claude-cli" or (name.startswith("claude-cli:") and len(name) > 11)         or name.startswith("deepseek-")
+    return ok and all(ch.isalnum() or ch in "-.:_" for ch in name)
 
 
 def set_extraction_model(paths: MemoryPaths, name: str) -> None:
