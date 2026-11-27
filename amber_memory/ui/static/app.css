@@ -6,7 +6,9 @@
 
 body { min-height: 100vh; }
 
-.amber-brand { display: flex; align-items: center; gap: .6rem; font-weight: 600; }
+.navbar-vertical.navbar-expand .amber-brand { display: flex; align-items: center;
+  justify-content: flex-start; gap: .6rem;
+  font-weight: 600; font-size: 1.05rem; padding: 1rem 1rem .25rem; margin: 0; }
 .amber-dot {
   width: 14px; height: 14px; border-radius: 50%;
   background: radial-gradient(circle at 35% 35%, #ffd98a, var(--amber-accent) 60%, #b06d12);

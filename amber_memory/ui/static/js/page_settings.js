@@ -46,7 +46,7 @@
       return [
         A.card("Switches", h("div", { class: "list-group list-group-flush" },
           item("Main switch", s.kill_switch ? "Forced off by the AMBER_MEMORY environment variable."
-            : "Off: no app reads or writes amber memory.", toggle(s.enabled, (v) => set("enabled", v, reload))),
+            : "When off, no app reads or writes amber memory.", toggle(s.enabled, (v) => set("enabled", v, reload))),
           item("Auto-recall", "On every message, add relevant memories. Shadow: only log what it would add.",
             recall),
           item("After-session reviewer", "After each Claude Code session, its text (secrets masked, no tool " +

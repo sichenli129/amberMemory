@@ -23,7 +23,7 @@ from ...writer import extractors, never_store, rules
 from ...writer.inbox import Inbox, InboxFull
 from . import actions as action_rules
 from . import context as memory_context
-from . import prompts
+from . import lenient_json, prompts
 
 PROPOSER = "librarian"
 MAX_TURNS = 20
@@ -52,7 +52,7 @@ class Librarian:
             raise OwnerActionError(f"The Librarian's model is not available: {exc}.")
         except Exception as exc:
             raise OwnerActionError(f"The Librarian's model failed ({type(exc).__name__}).")
-        data = extractors.json_object(reply)
+        data = lenient_json.parse(reply)
         if not isinstance(data, dict):
             raise OwnerActionError("The Librarian's answer could not be read; try again.")
         return data
