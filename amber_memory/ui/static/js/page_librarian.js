@@ -6,6 +6,11 @@
 (function (A) {
   const h = A.h;
   const chat = [];          // [{role, text, actions?}], this window only
+  let draft = "";           // typed but not sent; kept across page switches (RAM only)
+  let waiting = false;      // a reply is on its way
+
+  const thinkingBubble = () => h("div", { class: "amber-msg amber-msg-librarian text-secondary" },
+    h("span", { class: "spinner-border spinner-border-sm me-2" }), "The Librarian is reading your memory…");
 
   function message(m, reload) {
     const bubble = h("div", { class: "amber-msg amber-msg-" + m.role }, m.text || "(no answer text)");
@@ -16,14 +21,12 @@
 
   async function send(input, button, log, reload) {
     const text = input.value.trim();
-    if (!text) return;
+    if (!text || waiting) return;
     chat.push({ role: "owner", text });
-    input.value = "";
-    button.disabled = true;
+    input.value = draft = "";
+    button.disabled = waiting = true;
     log.appendChild(message(chat[chat.length - 1], reload));
-    const thinking = h("div", { class: "amber-msg amber-msg-librarian text-secondary" },
-      h("span", { class: "spinner-border spinner-border-sm me-2" }), "The Librarian is reading your memory…");
-    log.appendChild(thinking);
+    log.appendChild(thinkingBubble());
     log.scrollTop = log.scrollHeight;
     try {
       const answer = await A.api("librarian_chat", text);
@@ -31,6 +34,7 @@
     } catch (e) {
       chat.push({ role: "librarian", text: "⚠ " + e.message });
     }
+    waiting = false;
     reload();
   }
 
@@ -57,11 +61,19 @@
           "or “我已经搬到 Clementi 了，帮我更新”. It only suggests; you decide in the inbox."));
       }
       chat.forEach((m) => log.appendChild(message(m, reload)));
+      if (waiting) log.appendChild(thinkingBubble());
       const input = h("textarea", { class: "form-control", rows: 2, maxlength: 4000,
-        placeholder: "Message the Librarian (Ctrl+Enter to send)" });
-      const button = h("button", { class: "btn btn-primary", type: "submit" }, A.icon("send"), "Send");
+        placeholder: "Message the Librarian (Enter to send, Shift+Enter for a new line)" });
+      input.value = draft;
+      const button = h("button", { class: "btn btn-primary", type: "submit", disabled: waiting },
+        A.icon("send"), "Send");
+      input.addEventListener("input", () => { draft = input.value; });
       input.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(input, button, log, reload); }
+        // Enter sends; Shift+Enter is a new line; Enter that confirms a Chinese
+        // input-method word (isComposing) is left to the input method.
+        if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
+          e.preventDefault(); send(input, button, log, reload);
+        }
       });
       const form = h("form", { class: "d-flex gap-2 align-items-end mt-3",
         onsubmit: (e) => { e.preventDefault(); send(input, button, log, reload); } }, input, button);
