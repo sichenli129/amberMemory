@@ -10,6 +10,7 @@ when your task needs the reason behind a decision.
 | `milestones/M2_as_built.md` | The memory server and hooks as built |
 | `milestones/M3_as_built.md` | Writing memories (writer, reviewer, inbox) as built, with measurements |
 | `milestones/M4_as_built.md` | The Control UI and the Librarian as built |
+| `milestones/librarian_expert_as_built.md` | The expert Librarian (levels A + B): manual, window snapshot, window cards |
 | `topics/topic1_why_amber_memory.md` | Why amber memory when Claude Code has its own memory |
 | `topics/topic2_always_on_server.md` | The always-on local server |
 | `topics/topic3_router_every_message.md` | Every message goes through the Router |

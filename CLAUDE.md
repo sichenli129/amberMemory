@@ -90,5 +90,5 @@ M3 writing (2026-11-23, test round 2026-11-24), M4 Control UI + Librarian
 (2026-11-28): all done; records in `design/milestones/`. Known limit: an agent's shell
 can read the app token and call `/hook/prompt` itself, so the quote rule stops
 accidents and injected tool use, not deliberate agent code (design section 3).
-Next, when the owner asks: the expert Librarian (levels A + B) and the Claude desktop
-chat tab (plan items 6 and 7).
+The expert Librarian (levels A + B: manual, window snapshot, window cards) is done
+(2026-11-28). Next, when the owner asks: the Claude desktop chat tab (plan item 7).
