@@ -24,9 +24,12 @@ def _ps(script: str, **values: str) -> str:
     never pasted into the code; any error output counts as failure."""
     env = dict(os.environ, **{f"AMBER_SC_{k.upper()}": v for k, v in values.items()})
     script = "[Console]::OutputEncoding = [Text.Encoding]::UTF8; " + script   # 中文 paths
+    # Its own hidden console: setting the output encoding changes the code page
+    # of whatever console PowerShell is attached to, and a shared one would stay
+    # changed for the caller (found 2026-11-28: it broke a later test's batch file).
     done = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
                           env=env, capture_output=True, text=True, encoding="utf-8",
-                          errors="replace")
+                          errors="replace", creationflags=subprocess.CREATE_NO_WINDOW)
     if done.returncode != 0 or done.stderr.strip():
         raise SystemExit("PowerShell failed: " + done.stderr.strip()[:300])
     return done.stdout.strip()
