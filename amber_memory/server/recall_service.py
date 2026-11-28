@@ -69,17 +69,10 @@ class RecallService:
             return {}
 
     def _prompt(self, agent_id, payload, started):
-        if not isinstance(payload, dict):
+        fields = _prompt_fields(payload)
+        if fields is None or not settings.integration_allowed(self.paths):
             return {}
-        message = payload.get("prompt")
-        session_id = payload.get("session_id")
-        cwd = payload.get("cwd")
-        if not isinstance(message, str) or not message.strip() \
-                or not isinstance(session_id, str) or not session_id \
-                or len(message) > MAX_PROMPT_CHARS:
-            return {}
-        if not settings.integration_allowed(self.paths):
-            return {}
+        message, session_id, cwd = fields
         previous = self.sessions.previous(session_id)
         self.sessions.record_message(session_id, message)
         mode = settings.auto_recall_mode(self.paths)
@@ -94,16 +87,7 @@ class RecallService:
         query = search_text(message)
         if previous:
             query = search_text(previous) + "\n" + query
-
-        def job(store, ready):
-            view = store.agent_view(agent_actor(agent_id))
-            current = message
-            result = recall(view, query, now=owner_now(self.paths),
-                            min_score=ready.min_score,
-                            router=lambda _text, now: rule_route(current, now))
-            return result
-
-        future = self.worker.submit(job)
+        future = self.worker.submit(self._recall_job(agent_id, message, query))
         try:
             result = future.result(timeout=self._deadline)
         except FutureTimeout:
@@ -111,6 +95,21 @@ class RecallService:
             return self._finish(entry, started, "skipped:timeout")
         except Unavailable as exc:
             return self._finish(entry, started, "skipped:unavailable", detail=str(exc))
+        return self._answer(entry, started, result, already, mode, session_id)
+
+    def _recall_job(self, agent_id, message, query):
+        """The worker job: recall for this agent, routed by the current message."""
+        def job(store, ready):
+            view = store.agent_view(agent_actor(agent_id))
+            current = message
+            result = recall(view, query, now=owner_now(self.paths),
+                            min_score=ready.min_score,
+                            router=lambda _text, now: rule_route(current, now))
+            return result
+        return job
+
+    def _answer(self, entry, started, result, already, mode, session_id):
+        """Log the outcome; in `on` mode, give the new memories to the agent."""
         entry["route"] = result.route.reason
         if result.degraded:                     # no similarity gate: never add noise
             return self._finish(entry, started, f"skipped:{result.degraded}")
@@ -200,3 +199,16 @@ class RecallService:
             return GUARD_NOTE + block(f"{render_line(m, now.tzinfo)}  [id {m.record.id}]"
                                       for m in events)
         return self._run_tool(job)
+
+
+def _prompt_fields(payload):
+    """(message, session_id, cwd) from a prompt hook body, or None if unusable."""
+    if not isinstance(payload, dict):
+        return None
+    message = payload.get("prompt")
+    session_id = payload.get("session_id")
+    if not isinstance(message, str) or not message.strip() \
+            or not isinstance(session_id, str) or not session_id \
+            or len(message) > MAX_PROMPT_CHARS:
+        return None
+    return message, session_id, payload.get("cwd")

@@ -1,6 +1,7 @@
 """The owner's command line: python -m amber_memory <command>.
 
-run.py              argument parser, which commands need the console code, main()
+run.py              which commands need the console code, main()
+parser.py           the argument parser (one function per group of commands)
 commands.py         class _Cli: status, init, health, backups, switch, browse,
                     deletion requests; mixes in the files below
 add_commands.py     add (memories typed by the owner)

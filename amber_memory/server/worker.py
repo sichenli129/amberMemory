@@ -117,6 +117,29 @@ class MemoryWorker:
         self._say(f"[amber memory] unavailable: {detail}")
 
     def _work(self) -> None:
+        ready = self._load()
+        if ready is None:
+            return
+        store = None
+        wait = min(t for t in (self._idle_close, self._keep_warm, 3600.0) if t is not None)
+        try:
+            while True:
+                try:
+                    item = self._jobs.get(timeout=wait)
+                except queue.Empty:
+                    store = self._quiet_tick(store, ready.embedder)
+                    continue
+                if item is None:
+                    return
+                store = self._run_job(item, store, ready)
+        finally:
+            _close(store)
+            with self._lock:
+                if self._state == "ready":
+                    self._state, self._detail = "idle", ""
+
+    def _load(self):
+        """Load the chosen embedder; Ready, or None after marking unavailable."""
         try:
             if not settings.integration_allowed(self.paths):
                 return self._unavailable("switch off or database not healthy")
@@ -136,59 +159,53 @@ class MemoryWorker:
             self._state, self._detail = "ready", ready.preset
         self._say(f"[amber memory] ready ({ready.preset}, "
                   f"{time.perf_counter() - started:.0f} s to load)")
-        store = None
-        wait = min(t for t in (self._idle_close, self._keep_warm, 3600.0) if t is not None)
+        return ready
+
+    def _quiet_tick(self, store, embedder):
+        """No job for a while: close the idle store, or keep the search warm."""
+        if self._idle_close is not None:
+            store = _close(store)
+        if self._keep_warm is None:
+            return store
         try:
-            while True:
-                try:
-                    item = self._jobs.get(timeout=wait)
-                except queue.Empty:
-                    if self._idle_close is not None:
-                        store = _close(store)
-                    if self._keep_warm is not None:
-                        try:
-                            if settings.integration_allowed(self.paths):
-                                if store is None:
-                                    store = self._open(embedder)
-                                # A real (tiny) search, not just the model: measured
-                                # 2026-11-23, warming only the model still left the
-                                # first search after a quiet spell at 1.4 s (38 ms warm).
-                                # As every app that has a token: each reader keeps its
-                                # own search index (memory_system), so warming one
-                                # reader does not warm the others.
-                                for reader in self._warm_readers():
-                                    store.agent_view(reader).hybrid_search(
-                                        "keep warm", limit=1)
-                                # Trusted host code: vectors for memories the owner
-                                # approved at the console (the CLI loads no model).
-                                store.sync_embeddings(limit=50)
-                            else:
-                                embedder.embed_query("keep warm")
-                            self.warm_ups += 1
-                        except Exception:
-                            pass                     # the next real job will report it
-                    continue
-                if item is None:
-                    return
-                fn, future = item
-                if not future.set_running_or_notify_cancel():
-                    continue                         # the caller stopped waiting
-                try:
-                    if not settings.integration_allowed(self.paths):
-                        store = _close(store)
-                        raise Unavailable("switch off or database not healthy")
-                    if store is None:
-                        store = self._open(embedder)
-                    future.set_result(fn(store, ready))
-                except Exception as exc:
-                    if not isinstance(exc, Unavailable):
-                        store = _close(store)
-                    future.set_exception(exc)
-        finally:
-            _close(store)
-            with self._lock:
-                if self._state == "ready":
-                    self._state, self._detail = "idle", ""
+            if settings.integration_allowed(self.paths):
+                if store is None:
+                    store = self._open(embedder)
+                # A real (tiny) search, not just the model: measured
+                # 2026-11-23, warming only the model still left the
+                # first search after a quiet spell at 1.4 s (38 ms warm).
+                # As every app that has a token: each reader keeps its
+                # own search index (memory_system), so warming one
+                # reader does not warm the others.
+                for reader in self._warm_readers():
+                    store.agent_view(reader).hybrid_search("keep warm", limit=1)
+                # Trusted host code: vectors for memories the owner
+                # approved at the console (the CLI loads no model).
+                store.sync_embeddings(limit=50)
+            else:
+                embedder.embed_query("keep warm")
+            self.warm_ups += 1
+        except Exception:
+            pass                                     # the next real job will report it
+        return store
+
+    def _run_job(self, item, store, ready):
+        """Run one queued job on the store; returns the store (closed after errors)."""
+        fn, future = item
+        if not future.set_running_or_notify_cancel():
+            return store                             # the caller stopped waiting
+        try:
+            if not settings.integration_allowed(self.paths):
+                store = _close(store)
+                raise Unavailable("switch off or database not healthy")
+            if store is None:
+                store = self._open(ready.embedder)
+            future.set_result(fn(store, ready))
+        except Exception as exc:
+            if not isinstance(exc, Unavailable):
+                store = _close(store)
+            future.set_exception(exc)
+        return store
 
     def _warm_readers(self) -> list:
         """The readers keep-warm searches as: each app with a token (read-only)."""
