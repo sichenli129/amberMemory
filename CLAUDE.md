@@ -52,6 +52,10 @@ folder from tests or scripts; tests use temporary folders.
 - Discuss before coding unless the owner delegates; explain simply, recommend, wait.
 - Small reviewable commits; one file = one concern; ~400-line soft limit; tests mirror
   structure; a structural split is its own zero-behavior-change commit.
+- Read by maps: this file -> the folder's `__init__.py` docstring (its map: one line
+  per file) -> only the file you need. A new file goes on its folder's map in the same
+  commit. `tests/test_code_maps.py` fails on a file over 400 lines, a file missing
+  from its map, or a module without a docstring.
 - `memory_system/` stays standard-library only and agent-agnostic.
 - No owner-specific values in `amber_memory/` code (paths, names, port, model come
   from settings or environment; design section 14). `test_boundaries.py` checks it.
