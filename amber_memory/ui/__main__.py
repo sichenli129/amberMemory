@@ -16,6 +16,8 @@ from .backend import Backend
 from .bridge import make_bridge
 
 STATIC = pathlib.Path(__file__).resolve().parent / "static"
+ICON = pathlib.Path(__file__).resolve().parent / "amber.ico"     # scripts/draw_icon.py
+APP_ID = "amber.memory.control-ui"      # so the taskbar shows amber's icon, not Python's
 
 
 def page_url() -> str:
@@ -35,10 +37,13 @@ def main(argv=None) -> int:
     logging.basicConfig(filename=os.path.join(paths.logs, "ui.log"), level=logging.WARNING,
                         format="%(asctime)s %(levelname)s %(name)s %(message)s")
     backend = Backend(paths)
+    if sys.platform == "win32":
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
     webview.create_window("amber memory", url=page_url(), js_api=make_bridge(backend),
                           width=1280, height=840, min_size=(1000, 640))
     # private_mode: WebView2 keeps no cookies or cache on disk for this window.
-    webview.start(http_server=False, private_mode=True)
+    webview.start(http_server=False, private_mode=True, icon=str(ICON))
     return 0
 
 
