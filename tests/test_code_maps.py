@@ -1,6 +1,8 @@
-"""The tidiness rule, checked: no file over the size limit, and every folder's
-map (its __init__.py docstring) names each of its files, so an agent can read
-the map and then open only the file it needs."""
+"""The tidiness and reading rules (CLAUDE.md), checked: the root map names every
+area and states the rules; every folder's map (README.md, or a package's
+__init__.py docstring) names each of its files; no file over the size limit,
+no function over the length limit; every module says what it is. So an agent
+reads CLAUDE.md, then one map, then only the file it needs."""
 
 import ast
 import os
@@ -8,6 +10,9 @@ import unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIMIT = 400
+FUNCTION_LIMIT = 60
+# Areas mapped by a README.md (not Python packages, or tests/ whose map is a README).
+README_AREAS = ("scripts", "tests", "design", "docs", "教学笔记")
 SKIP = ("vendor", "__pycache__", ".git")
 
 
@@ -61,6 +66,44 @@ class CodeMapTests(unittest.TestCase):
                     and not path.endswith("__main__.py"):
                 bare.append(os.path.relpath(path, REPO))
         self.assertEqual(bare, [], "start each module with a one-line docstring")
+
+
+    def test_no_function_over_the_limit(self):
+        long = []
+        for top in ("amber_memory", "scripts"):
+            for path in _files(top, (".py",)):
+                with open(path, encoding="utf-8") as fh:
+                    tree = ast.parse(fh.read())
+                for node in ast.walk(tree):
+                    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                        size = node.end_lineno - node.lineno + 1
+                        if size > FUNCTION_LIMIT:
+                            long.append(f"{os.path.relpath(path, REPO)} {node.name} ({size})")
+        self.assertEqual(long, [], f"split into named steps (limit {FUNCTION_LIMIT} lines)")
+
+    def test_root_map_names_every_area_and_states_the_rules(self):
+        with open(os.path.join(REPO, "CLAUDE.md"), encoding="utf-8") as fh:
+            root = fh.read()
+        for heading in ("## The reading rule", "## Where everything is", "## Adding code"):
+            self.assertIn(heading, root)
+        areas = [d for d in os.listdir(REPO) if os.path.isdir(os.path.join(REPO, d))
+                 and not d.startswith(".") and d not in SKIP]
+        self.assertEqual([a for a in areas if f"`{a}/" not in root], [],
+                         "add each top-level folder to CLAUDE.md's map")
+        unmapped = [a for a in areas if not os.path.exists(os.path.join(REPO, a, "README.md"))
+                    and not os.path.exists(os.path.join(REPO, a, "__init__.py"))]
+        self.assertEqual(unmapped, [], "give each area a README.md map")
+
+    def test_every_file_is_on_its_areas_readme_map(self):
+        missing = []
+        for area in README_AREAS:
+            with open(os.path.join(REPO, area, "README.md"), encoding="utf-8") as fh:
+                doc = fh.read()
+            for root, dirs, files in os.walk(os.path.join(REPO, area)):
+                dirs[:] = [d for d in dirs if d not in SKIP]
+                missing += [os.path.relpath(os.path.join(root, f), REPO) for f in files
+                            if f not in ("README.md", "__init__.py") and f not in doc]
+        self.assertEqual(missing, [], "add each file to its area's README.md")
 
 
 if __name__ == "__main__":
