@@ -12,7 +12,7 @@ memories_api.py  browse, search, evidence, add, correct, delete, restore
 inbox_api.py     proposals and agents' deletion requests
 records_api.py   recall log, backups, server log
 previews.py      one-use preview tokens: the click runs what the owner saw
-librarian_api.py the Librarian's three actions
+librarian_api.py the Librarian's three actions, and the window snapshot it reads
 librarian/       the Librarian (chat about the memory, import; it only proposes)
 __main__.py      opens the window (amber.ico: its icon, scripts/draw_icon.py)
 
@@ -24,6 +24,7 @@ static/ (the page; every file builds text nodes, never HTML from strings):
   js/main.js              sidebar, page switching by #hash, light / dark
   js/page_<name>.js       one page each: overview, inbox, memories, librarian,
                           records (recall log), settings
+  js/librarian_cards.js   the Librarian's suggestion cards (each opens a normal preview)
   js/icons.js             icon shapes from Tabler Icons
   vendor/                 Tabler CSS and licenses (see vendor/README.md)
 

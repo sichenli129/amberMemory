@@ -78,6 +78,9 @@
     reload();
   }
 
+  // The Librarian's cards open these same dialogs (librarian_cards.js).
+  A.inbox = { approve, reject, decideRequest };
+
   A.pages.inbox = {
     title: "Inbox", icon: "inbox",
     async render(main, reload) {

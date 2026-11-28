@@ -3,12 +3,15 @@
 It runs the extraction model chosen in settings (`claude -p` on the owner's
 sign-in by default, isolated exactly like the reviewer: writer/extractors.py)
 and it can only SUGGEST. Its additions and replacements go to the inbox as
-proposals (proposed_by "librarian"); its deletions come back as cards the owner
-can click into the normal delete preview. Nothing here writes a memory.
+proposals (proposed_by "librarian"); its deletions and window suggestions
+(window_actions.py) come back as cards the owner clicks into the window's
+normal previews. Nothing here writes a memory or changes a setting.
 
 The chat lives in RAM only (MAX_TURNS), never on disk. What goes to the
-model's company: the memories visible to the agent "librarian" (context.py),
-this chat, and an imported file's text.
+model's company: the manual (manual.py), a read-only snapshot of the window
+(snapshot.py: settings, counts, inbox, deletion requests, recent recall log),
+the memories visible to the agent "librarian" (context.py), this chat, and an
+imported file's text.
 """
 
 import threading
@@ -24,6 +27,8 @@ from ...writer.inbox import Inbox, InboxFull
 from . import actions as action_rules
 from . import context as memory_context
 from . import lenient_json, prompts
+from . import snapshot as window_snapshot
+from .manual import MANUAL
 
 PROPOSER = "librarian"
 MAX_TURNS = 20
@@ -61,22 +66,31 @@ class Librarian:
         with self._lock:
             self._history = []
 
-    def chat(self, message: str) -> dict:
+    def chat(self, message: str, window: dict = None) -> dict:
+        """One chat turn. ``window``: the raw read-only snapshot (snapshot.py)."""
         if not isinstance(message, str) or not message.strip():
             raise OwnerActionError("Write a message first.")
         message = message.strip()[:MAX_MESSAGE_CHARS]
         with self._lock:
             with MemoryStore(self._paths.database) as store:
                 context = memory_context.build(store, message)
+            snap = window_snapshot.build(window or {})
             task = prompts.CHAT_TASK.format(today=owner_now(self._paths).date().isoformat(),
                                             limit=action_rules.MAX_ACTIONS)
-            data = self._ask(prompts.chat_input(context.block(), self._history, message, task))
+            data = self._ask(prompts.chat_input(context.block(), self._history, message, task,
+                                                manual=MANUAL, window=snap.block()))
             reply = data.get("reply") if isinstance(data.get("reply"), str) else ""
-            suggested = action_rules.checked(data.get("actions"), context)
+            suggested = action_rules.checked(data.get("actions"), context, snap)
             self._history = (self._history + [("owner", message), ("librarian", reply)])[-MAX_TURNS:]
+        return {"reply": reply, "actions": self._cards(suggested, context, message),
+                "shown_memories": len(context.lines), "left_out": context.left_out}
+
+    def _cards(self, suggested, context, message) -> list:
+        """Additions and replacements go to the inbox; every other card is
+        returned as it is for the owner to click."""
         cards = []
         for action in suggested:
-            if action["kind"] == "delete":
+            if action["kind"] not in ("add", "replace"):
                 cards.append(action)
                 continue
             if action["text"] in context.texts.values():
@@ -90,8 +104,7 @@ class Librarian:
             except InboxFull:
                 action["error"] = "The inbox already holds 50 Librarian proposals."
             cards.append(action)
-        return {"reply": reply, "actions": cards, "shown_memories": len(context.lines),
-                "left_out": context.left_out}
+        return cards
 
     def import_text(self, text: str, name: str) -> dict:
         """Proposals from a text file the owner chose; each must quote the file."""

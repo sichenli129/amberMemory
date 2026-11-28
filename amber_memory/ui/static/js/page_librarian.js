@@ -1,52 +1,17 @@
-/* The Librarian: chat about the memory, import a text file. It only
-   suggests: additions and replacements land in the inbox; deletions are cards
-   that open the normal delete preview. */
+/* The Librarian: chat about the memory and this window, import a text file.
+   It only suggests: additions and replacements land in the inbox; every other
+   suggestion is a card (librarian_cards.js) that opens the normal preview. */
 "use strict";
 
 (function (A) {
   const h = A.h;
   const chat = [];          // [{role, text, actions?}], this window only
 
-  async function deleteSuggested(action, reload) {
-    let preview;
-    try { preview = await A.api("preview_delete", action.memory_id, "soft_delete"); }
-    catch (e) { return A.fail(e); }
-    const ok = await A.modal({ title: "Delete this memory?", body: [
-      A.quote("Memory", preview.text), action.why ? A.quote("The Librarian's reason", action.why) : null,
-      A.notes(preview.notes),
-      h("p", { class: "text-secondary" }, "It can be restored from Memories.")],
-      buttons: [{ label: "Cancel", class: "btn", value: false },
-                { label: "Delete", class: "btn btn-danger", value: true, icon: "trash" }] });
-    if (!ok) return;
-    try { await A.api("confirm_delete", preview.token); action.done = true; A.toast("Deleted."); }
-    catch (e) { A.fail(e); }
-    reload();
-  }
-
-  function actionCard(action, reload) {
-    const label = { add: "New memory", replace: "Replace a memory", delete: "Delete a memory" }[action.kind];
-    let foot;
-    if (action.error) foot = h("div", { class: "text-danger small" }, action.error);
-    else if (action.kind === "delete") {
-      foot = action.done ? A.badge("deleted", "secondary")
-        : h("button", { class: "btn btn-sm btn-outline-danger", onclick: () => deleteSuggested(action, reload) },
-            A.icon("trash"), "Delete…");
-    } else {
-      foot = h("a", { class: "btn btn-sm", href: "#inbox" }, A.icon("inbox"), "In the inbox — review there");
-    }
-    return h("div", { class: "card card-sm amber-proposal-card mt-2" }, h("div", { class: "card-body" },
-      h("div", { class: "subheader mb-1" }, label),
-      action.memory_text ? A.quote(action.kind === "delete" ? "Memory" : "Now", action.memory_text) : null,
-      action.text ? A.quote(action.kind === "replace" ? "Would become" : "Memory", action.text) : null,
-      action.why ? h("div", { class: "text-secondary small mb-2" }, action.why) : null,
-      foot));
-  }
-
   function message(m, reload) {
     const bubble = h("div", { class: "amber-msg amber-msg-" + m.role }, m.text || "(no answer text)");
     if (m.role === "owner") return bubble;
     return h("div", { class: "d-flex flex-column align-items-start" }, bubble,
-      (m.actions || []).map((a) => actionCard(a, reload)));
+      (m.actions || []).map((a) => A.librarianCard(a, reload)));
   }
 
   async function send(input, button, log, reload) {
@@ -109,8 +74,10 @@
       return [
         A.card("Chat", h("div", { class: "card-body" }, log, form), [importButton, clearButton]),
         h("p", { class: "text-secondary small mt-3" },
-          "The Librarian runs the reviewer's model (Settings), isolated with no tools. It sees your shared " +
-          "memories and this chat; the chat is kept only while this window is open."),
+          "The Librarian runs the reviewer's model (Settings), isolated with no tools. It sees a manual of " +
+          "amber, what this window shows now (settings, inbox, deletion requests, recent recall log), your " +
+          "shared memories and this chat. Its suggestions are cards: nothing changes until you click and " +
+          "confirm. The chat is kept only while this window is open."),
       ];
     },
   };

@@ -14,7 +14,21 @@ class LibrarianApi:
 
     def librarian_chat(self, message) -> dict:
         self._require_healthy()
-        return self._librarian().chat(message)
+        return self._librarian().chat(message, window=self._window_now())
+
+    def _window_now(self) -> dict:
+        """What the window shows right now, read with its own read actions
+        (librarian/snapshot.py shortens it). A part that fails is left out."""
+        readers = {"status": self.status, "proposals": self.list_proposals,
+                   "requests": self.list_requests, "recalls": lambda: self.recall_log(10),
+                   "backups": self.list_backups}
+        window = {}
+        for key, read in readers.items():
+            try:
+                window[key] = read()
+            except Exception:
+                continue
+        return window
 
     def librarian_clear(self) -> dict:
         self._librarian().clear()

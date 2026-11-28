@@ -16,7 +16,7 @@ Every test uses a temporary runtime folder and synthetic text, never `C:\amberDa
 | Memory server (`amber_memory/server/`) | `test_server_app.py`, `test_server_recall_service.py`, `test_server_sessions.py`, `test_server_worker.py`, `test_server_write_service.py`, `test_server_probe.py` |
 | Writer (`amber_memory/writer/`) | `test_extractors.py`, `test_inbox_and_holding.py`, `test_never_store.py`, `test_reviewer.py` |
 | Evaluations (`amber_memory/bench/`) | `test_bench.py`, `test_recall_bench.py`, `test_answer_bench.py`, `test_review_bench.py` |
-| Control UI (`amber_memory/ui/`) | `test_ui_bridge.py`, `test_ui_inbox.py`, `test_ui_memories.py`, `test_ui_status.py`, `test_ui_librarian.py`, `test_ui_lenient_json.py`, `test_ui_static.py`, `test_ui_window.py` (a real hidden window) |
+| Control UI (`amber_memory/ui/`) | `test_ui_bridge.py`, `test_ui_inbox.py`, `test_ui_memories.py`, `test_ui_status.py`, `test_ui_librarian.py`, `test_ui_librarian_expert.py` (manual, window snapshot, window cards), `test_ui_lenient_json.py`, `test_ui_static.py`, `test_ui_window.py` (a real hidden window) |
 | Scripts (`scripts/`) | `test_setup_script.py`, `test_desktop_shortcut.py` |
 
 A new test file goes in this table in the same commit (`test_code_maps.py` checks).
