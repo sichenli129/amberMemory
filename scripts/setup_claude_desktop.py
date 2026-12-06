@@ -41,12 +41,15 @@ SERVER_NAME = "amber"
 
 def config_candidates() -> list:
     """Where Claude Desktop keeps claude_desktop_config.json on this PC. The
-    Microsoft Store build keeps it inside its package folder."""
+    Microsoft Store build keeps it inside its package folder; some builds keep it
+    in a per-profile folder under LOCALAPPDATA\\Claude-Data (seen 2026-12)."""
     if os.name == "nt":
+        local = os.environ.get("LOCALAPPDATA", "")
         found = [os.path.join(os.environ.get("APPDATA", ""), "Claude",
                               "claude_desktop_config.json")]
-        found += glob.glob(os.path.join(os.environ.get("LOCALAPPDATA", ""), "Packages",
-                                        "Claude_*", "LocalCache", "Roaming", "Claude",
+        found += glob.glob(os.path.join(local, "Packages", "Claude_*", "LocalCache",
+                                        "Roaming", "Claude", "claude_desktop_config.json"))
+        found += glob.glob(os.path.join(local, "Claude-Data", "*",
                                         "claude_desktop_config.json"))
     elif sys.platform == "darwin":
         found = [os.path.expanduser(

@@ -50,6 +50,23 @@ class SetupDesktopScriptTests(unittest.TestCase):
             finally:
                 setup.config_candidates = original
 
+    @unittest.skipUnless(os.name == "nt", "Windows locations")
+    def test_the_per_profile_folder_under_claude_data_is_found(self):
+        with tempfile.TemporaryDirectory() as folder:
+            profile = os.path.join(folder, "Claude-Data", "claude_abc123")
+            os.makedirs(profile)
+            path = os.path.join(profile, "claude_desktop_config.json")
+            open(path, "w").close()
+            old = os.environ.get("LOCALAPPDATA")
+            os.environ["LOCALAPPDATA"] = folder
+            try:
+                self.assertIn(path, setup.config_candidates())
+            finally:
+                if old is None:
+                    del os.environ["LOCALAPPDATA"]
+                else:
+                    os.environ["LOCALAPPDATA"] = old
+
     def test_the_preferences_snippet_is_honest_and_has_no_secrets(self):
         with open(os.path.join(REPO, "scripts", "desktop_preferences_snippet.md"),
                   encoding="utf-8") as fh:
