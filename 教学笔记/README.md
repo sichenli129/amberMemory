@@ -19,5 +19,6 @@ agent 只在需要写新笔记、或十分问起某个决定时才读。
 | `12_M4_控制界面与Librarian.md` | M4：控制界面与 Librarian |
 | `13_整洁规则与阅读规则.md` | 整洁规则、阅读规则，以及拆分四个长函数 |
 | `14_专家Librarian.md` | 专家 Librarian：说明书、窗口快照、操作卡片 |
+| `15_连接Claude桌面版聊天.md` | 连接 Claude 桌面版聊天：stdio 桥和设置脚本 |
 
 新笔记按编号续写，并在同一个 commit 里加进这张表（`tests/test_code_maps.py` 会检查）。
