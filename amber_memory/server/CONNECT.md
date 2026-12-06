@@ -50,7 +50,7 @@ refused (DNS-rebinding protection).
 | Feature | Needs a prompt hook? | In an app with MCP tools only |
 |---|---|---|
 | Recall on every message | Yes | Only when the agent calls `recall` |
-| Evidence from the owner's real typing (M3 writes) | Yes | Every write goes to the owner's inbox; none is direct |
+| Evidence from the owner's real typing (M3 writes) | Yes | `remember` / `update_fact` answer "NOT saved" unless the quote is in a message a hook delivered recently (in any app); `forget` still files a request |
 | Read tools, the inbox, every memory rule | No | The same |
 
 ## Claude Code (done by `scripts/setup_claude_code.py`)
@@ -63,6 +63,25 @@ claude mcp add --transport http --scope user amber http://127.0.0.1:47330/mcp \
 plus a `UserPromptSubmit` command hook running
 `python -I -S scripts/hook_client.py claude-code` with `"timeout": 3`. The client
 never blocks a prompt: every failure prints nothing and exits 0.
+
+## Claude Desktop chat (done by `scripts/setup_claude_desktop.py`)
+
+Claude Desktop's chat starts local MCP servers as stdio programs listed in
+`claude_desktop_config.json` (Settings > Developer > Edit Config shows the file;
+remote URLs added as "custom connectors" are reached from Anthropic's cloud, not
+from this PC). So the entry starts `scripts/desktop_bridge.py`, which relays each
+JSON-RPC line to `/mcp` with the `claude-desktop` token it reads from
+`client_tokens/`:
+
+```json
+"mcpServers": {"amber": {"command": "<python>",
+  "args": ["-I", "-S", "<repo>/scripts/desktop_bridge.py", "claude-desktop"]}}
+```
+
+Chat has no prompt hook: tools only (table above). `desktop_preferences_snippet.md`
+is optional text for the owner's personal preferences. This covers the Desktop
+app's chats on this PC only, not claude.ai on the web, the phone app, or cloud
+sessions.
 
 ## Another app
 
