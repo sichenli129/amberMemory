@@ -15,10 +15,12 @@ large (about 1–2.5 GB, 30–40 s to load), so the server has exactly one worke
   Windows lets an idle model's memory go cold. Stop the server before the
   owner's `upgrade` or `start-over` (they need the file free). With a number,
   ``idle_close`` closes the store after that many idle seconds instead.
-- in that always-on mode it also checks, after EMBED_CHECK_SEC without a job,
-  for memories that have no vector yet (approved in the window or at the
-  console, which load no model) and embeds them, so a new memory is found by
-  meaning within seconds. With nothing new, the check is one small query.
+- in that always-on mode it also checks, at most every EMBED_CHECK_SEC and
+  between jobs (also while the owner is chatting), for memories that have no
+  vector yet (approved in the window or at the console, which load no model)
+  and embeds them, so a new memory is found by meaning within seconds. With
+  nothing new the check is one small query; after a failed embed (an API model
+  offline) it waits RETRY_SEC before trying again.
 
 The worker never decides what is allowed; it re-checks ``integration_allowed``
 (switch ON and database healthy) before every job and refuses otherwise.
@@ -69,7 +71,7 @@ class MemoryWorker:
             choice, secrets_path=paths.secrets))
         self._idle_close, self._retry, self._say = idle_close, retry, say
         self._keep_warm, self._embed_check = keep_warm, embed_check
-        self._warmed_at = time.monotonic()
+        self._warmed_at = self._next_check = time.monotonic()
         self.warm_ups = 0                      # keep-warm queries sent (for tests)
         self._lock = threading.Lock()
         self._jobs: "queue.Queue[Optional[tuple]]" = queue.Queue()
@@ -137,10 +139,12 @@ class MemoryWorker:
                     item = self._jobs.get(timeout=wait)
                 except queue.Empty:
                     store = self._quiet_tick(store, ready.embedder)
+                    store = self._catch_up_vectors(store, ready.embedder)
                     continue
                 if item is None:
                     return
                 store = self._run_job(item, store, ready)
+                store = self._catch_up_vectors(store, ready.embedder)
         finally:
             _close(store)
             with self._lock:
@@ -171,29 +175,39 @@ class MemoryWorker:
         return ready
 
     def _quiet_tick(self, store, embedder):
-        """No job for a while: close the idle store, or embed what is new and,
-        every KEEP_WARM_SEC, keep the search warm."""
+        """No job for a while: close the idle store, or every KEEP_WARM_SEC
+        keep the search warm."""
         if self._idle_close is not None:
             store = _close(store)
-        if self._keep_warm is None:
+        if self._keep_warm is None or time.monotonic() - self._warmed_at < self._keep_warm:
             return store
-        warm = time.monotonic() - self._warmed_at >= self._keep_warm
         try:
             if settings.integration_allowed(self.paths):
                 if store is None:
                     store = self._open(embedder)
-                # Trusted host code: vectors for memories the owner approved
-                # in the window or at the console (neither loads the model).
-                store.sync_embeddings(limit=50)
-                if warm:
-                    self._warm_search(store)
-            elif warm:
+                self._warm_search(store)
+            else:
                 embedder.embed_query("keep warm")
         except Exception:
             pass                                     # the next real job will report it
-        if warm:
-            self._warmed_at = time.monotonic()
-            self.warm_ups += 1
+        self._warmed_at = time.monotonic()
+        self.warm_ups += 1
+        return store
+
+    def _catch_up_vectors(self, store, embedder):
+        """Trusted host code: vectors for memories the owner approved in the
+        window or at the console (neither loads the model). Always-on only."""
+        if self._keep_warm is None or time.monotonic() < self._next_check:
+            return store
+        pause = self._embed_check
+        try:
+            if settings.integration_allowed(self.paths):
+                if store is None:
+                    store = self._open(embedder)
+                store.sync_embeddings(limit=10)
+        except Exception:
+            pause = self._retry                      # e.g. an API model offline
+        self._next_check = time.monotonic() + pause
         return store
 
     def _warm_search(self, store) -> None:

@@ -84,10 +84,25 @@ class WorkerTests(ServerTestBase):
         with MemoryStore(self.paths.database) as store:     # like the window: no model
             self._memory(store, cli_owner_actor(), "The owner trains six days a week.")
         missing = lambda store, ready: store.embedding_status().missing
-        self.assertEqual(worker.submit(missing).result(5), 1)
         time.sleep(0.4)
         self.assertEqual(worker.submit(missing).result(5), 0)
         self.assertEqual(worker.warm_ups, 0)                # warming keeps its own pace
+
+    def test_vectors_catch_up_while_jobs_keep_arriving_and_only_when_always_on(self):
+        busy = self.ready(self.worker(idle_close=None, keep_warm=60, embed_check=0.05))
+        with MemoryStore(self.paths.database) as store:
+            self._memory(store, cli_owner_actor(), "The owner trains six days a week.")
+        missing = lambda store, ready: store.embedding_status().missing
+        for _ in range(30):                                  # never 0.05 s without a job
+            busy.submit(count).result(5)
+            time.sleep(0.02)
+        self.assertEqual(busy.submit(missing).result(5), 0)
+        busy.stop()
+        with MemoryStore(self.paths.database) as store:
+            self._memory(store, cli_owner_actor(), "The owner likes oolong tea.")
+        closing = self.ready(self.worker(idle_close=0.05))   # not the always-on server
+        time.sleep(0.3)
+        self.assertEqual(closing.submit(missing).result(5), 1)
 
     def test_the_database_file_is_released_when_idle(self):
         worker = self.ready(self.worker(idle_close=0.1))
