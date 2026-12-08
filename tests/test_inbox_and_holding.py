@@ -40,6 +40,16 @@ class HoldingAreaTests(unittest.TestCase):
         self.assertIsNone(book.find_quote("like oolong"))          # sessions expired
 
 
+    def test_a_quote_only_counts_for_the_app_whose_hook_sent_it(self):
+        book = SessionBook()
+        book.record_message("a", "I moved to Clementi", agent="claude-code")
+        self.assertEqual(book.find_quote("moved to clementi", "claude-code").agent,
+                         "claude-code")
+        self.assertIsNone(book.find_quote("moved to clementi", "claude-desktop"))
+        self.assertTrue(book.hears_from("claude-code"))
+        self.assertFalse(book.hears_from("claude-desktop"))
+
+
 class InboxTests(CliTestBase):
     def test_add_list_get_and_remove(self):
         inbox = Inbox(self.paths)

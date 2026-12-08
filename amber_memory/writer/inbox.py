@@ -49,7 +49,8 @@ class Proposal:
     replaces_id: Optional[str]
     evidence: str             # the owner's words this memory rests on
     evidence_at: Optional[str]
-    reason: str               # why it waits: not_explicit, similar, replaces, reviewer
+    reason: str               # why it waits: not_explicit, similar, replaces, reviewer,
+                              # unverified (an app without a prompt hook)
     similar_id: Optional[str]
 
 

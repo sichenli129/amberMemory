@@ -118,9 +118,11 @@ class HttpTests(LiveServerBase):
                     result = await session.call_tool("remember", {"text": text, "quote": quote})
                     return result.content[0].text
 
-        self.assertIn("must be the user's own words",
-                      asyncio.run(call("我对花生过敏", "我对花生过敏")))
+        # Before its hook sent anything, the app counts as hook-less: inbox only.
+        self.assertIn("NOT saved yet", asyncio.run(call("我对花生过敏", "我对花生过敏")))
         self.http("/hook/prompt", self.payload("记住：我对花生过敏，吃了会起疹子"))
+        self.assertIn("must be the user's own words",
+                      asyncio.run(call("我对猫过敏", "我对猫毛过敏")))
         self.assertTrue(asyncio.run(call("我对花生过敏", "我对花生过敏")).startswith("Saved"))
 
     def test_the_session_end_endpoint_answers_at_once(self):
