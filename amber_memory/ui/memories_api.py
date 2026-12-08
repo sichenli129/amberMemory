@@ -2,7 +2,7 @@
 
 Search here is full-text only: the window loads no embedding model (that
 would take seconds and about a gigabyte of memory). New memories get their
-meaning vector from the running memory server within a few minutes.
+meaning vector from the running memory server within seconds.
 """
 
 from memory_system import MemoryStore

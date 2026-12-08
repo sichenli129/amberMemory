@@ -8,7 +8,9 @@ import unittest
 from amber_memory import settings
 from amber_memory.embedders.config import config_path
 from amber_memory.embedders import write_choice
+from amber_memory.identity import cli_owner_actor
 from amber_memory.server.worker import Unavailable
+from memory_system import MemoryStore
 from tests.serverkit import ServerTestBase
 
 
@@ -75,6 +77,17 @@ class WorkerTests(ServerTestBase):
         time.sleep(0.4)
         self.assertGreater(worker.warm_ups, 2)
         self.assertEqual(worker.submit(count).result(5)[0], (2, 2))   # still works
+
+    def test_a_memory_approved_elsewhere_gets_its_vector_within_seconds(self):
+        worker = self.ready(self.worker(idle_close=None, keep_warm=60, embed_check=0.05))
+        worker.submit(count).result(5)
+        with MemoryStore(self.paths.database) as store:     # like the window: no model
+            self._memory(store, cli_owner_actor(), "The owner trains six days a week.")
+        missing = lambda store, ready: store.embedding_status().missing
+        self.assertEqual(worker.submit(missing).result(5), 1)
+        time.sleep(0.4)
+        self.assertEqual(worker.submit(missing).result(5), 0)
+        self.assertEqual(worker.warm_ups, 0)                # warming keeps its own pace
 
     def test_the_database_file_is_released_when_idle(self):
         worker = self.ready(self.worker(idle_close=0.1))

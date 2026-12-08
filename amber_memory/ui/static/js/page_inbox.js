@@ -23,7 +23,7 @@
     if (!ok) return;
     try {
       await A.api("confirm_proposal", preview.token);
-      A.toast("Saved. The memory server adds its meaning vector within a few minutes.");
+      A.toast("Saved. The memory server adds its meaning vector within seconds.");
     } catch (e) { A.fail(e); }
     reload();
   }
