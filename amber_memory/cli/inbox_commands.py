@@ -69,7 +69,7 @@ class InboxCommands:
             self.say(str(exc))
             return 1
         self.say(f"Saved ({memory_id[:8]}). The memory server adds "
-                 "its meaning vector within a few minutes.")
+                 "its meaning vector within seconds.")
         return 0
 
     def reject_proposal(self, args) -> int:

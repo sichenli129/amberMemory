@@ -15,6 +15,12 @@ large (about 1–2.5 GB, 30–40 s to load), so the server has exactly one worke
   Windows lets an idle model's memory go cold. Stop the server before the
   owner's `upgrade` or `start-over` (they need the file free). With a number,
   ``idle_close`` closes the store after that many idle seconds instead.
+- in that always-on mode it also checks, at most every EMBED_CHECK_SEC and
+  between jobs (also while the owner is chatting), for memories that have no
+  vector yet (approved in the window or at the console, which load no model)
+  and embeds them, so a new memory is found by meaning within seconds. With
+  nothing new the check is one small query; after a failed embed (an API model
+  offline) it waits RETRY_SEC before trying again.
 
 The worker never decides what is allowed; it re-checks ``integration_allowed``
 (switch ON and database healthy) before every job and refuses otherwise.
@@ -35,6 +41,7 @@ from ..paths import MemoryPaths
 
 IDLE_CLOSE_SEC = 60.0
 KEEP_WARM_SEC = 120.0
+EMBED_CHECK_SEC = 10.0
 # Reads nothing private: an agent id no app uses, so it sees shared memories only.
 _KEEP_WARM_READER = ActorContext("agent", "amber-keep-warm")
 RETRY_SEC = 60.0
@@ -57,12 +64,14 @@ class MemoryWorker:
     def __init__(self, paths: MemoryPaths, *, build=None,
                  idle_close: Optional[float] = IDLE_CLOSE_SEC,
                  keep_warm: Optional[float] = None,
+                 embed_check: float = EMBED_CHECK_SEC,
                  retry: float = RETRY_SEC, say: Callable[[str], None] = print):
         self.paths = paths
         self._build = build or (lambda choice: build_embedder(
             choice, secrets_path=paths.secrets))
         self._idle_close, self._retry, self._say = idle_close, retry, say
-        self._keep_warm = keep_warm
+        self._keep_warm, self._embed_check = keep_warm, embed_check
+        self._warmed_at = self._next_check = time.monotonic()
         self.warm_ups = 0                      # keep-warm queries sent (for tests)
         self._lock = threading.Lock()
         self._jobs: "queue.Queue[Optional[tuple]]" = queue.Queue()
@@ -121,17 +130,21 @@ class MemoryWorker:
         if ready is None:
             return
         store = None
-        wait = min(t for t in (self._idle_close, self._keep_warm, 3600.0) if t is not None)
+        checks = (self._idle_close, self._keep_warm,
+                  self._embed_check if self._keep_warm is not None else None, 3600.0)
+        wait = min(t for t in checks if t is not None)
         try:
             while True:
                 try:
                     item = self._jobs.get(timeout=wait)
                 except queue.Empty:
                     store = self._quiet_tick(store, ready.embedder)
+                    store = self._catch_up_vectors(store, ready.embedder)
                     continue
                 if item is None:
                     return
                 store = self._run_job(item, store, ready)
+                store = self._catch_up_vectors(store, ready.embedder)
         finally:
             _close(store)
             with self._lock:
@@ -162,32 +175,49 @@ class MemoryWorker:
         return ready
 
     def _quiet_tick(self, store, embedder):
-        """No job for a while: close the idle store, or keep the search warm."""
+        """No job for a while: close the idle store, or every KEEP_WARM_SEC
+        keep the search warm."""
         if self._idle_close is not None:
             store = _close(store)
-        if self._keep_warm is None:
+        if self._keep_warm is None or time.monotonic() - self._warmed_at < self._keep_warm:
             return store
         try:
             if settings.integration_allowed(self.paths):
                 if store is None:
                     store = self._open(embedder)
-                # A real (tiny) search, not just the model: measured
-                # 2026-11-23, warming only the model still left the
-                # first search after a quiet spell at 1.4 s (38 ms warm).
-                # As every app that has a token: each reader keeps its
-                # own search index (memory_system), so warming one
-                # reader does not warm the others.
-                for reader in self._warm_readers():
-                    store.agent_view(reader).hybrid_search("keep warm", limit=1)
-                # Trusted host code: vectors for memories the owner
-                # approved at the console (the CLI loads no model).
-                store.sync_embeddings(limit=50)
+                self._warm_search(store)
             else:
                 embedder.embed_query("keep warm")
-            self.warm_ups += 1
         except Exception:
             pass                                     # the next real job will report it
+        self._warmed_at = time.monotonic()
+        self.warm_ups += 1
         return store
+
+    def _catch_up_vectors(self, store, embedder):
+        """Trusted host code: vectors for memories the owner approved in the
+        window or at the console (neither loads the model). Always-on only."""
+        if self._keep_warm is None or time.monotonic() < self._next_check:
+            return store
+        pause = self._embed_check
+        try:
+            if settings.integration_allowed(self.paths):
+                if store is None:
+                    store = self._open(embedder)
+                store.sync_embeddings(limit=10)
+        except Exception:
+            pause = self._retry                      # e.g. an API model offline
+        self._next_check = time.monotonic() + pause
+        return store
+
+    def _warm_search(self, store) -> None:
+        """A real (tiny) search, not just the model: measured 2026-11-23,
+        warming only the model still left the first search after a quiet spell
+        at 1.4 s (38 ms warm). As every app that has a token: each reader keeps
+        its own search index (memory_system), so warming one does not warm the
+        others."""
+        for reader in self._warm_readers():
+            store.agent_view(reader).hybrid_search("keep warm", limit=1)
 
     def _run_job(self, item, store, ready):
         """Run one queued job on the store; returns the store (closed after errors)."""

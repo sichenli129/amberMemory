@@ -20,7 +20,7 @@
     try {
       await A.api("confirm_add", preview.token);
       form.reset();
-      A.toast("Added. The memory server adds its meaning vector within a few minutes.");
+      A.toast("Added. The memory server adds its meaning vector within seconds.");
     } catch (e) { A.fail(e); }
     reload();
   }

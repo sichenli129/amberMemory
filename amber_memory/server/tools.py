@@ -28,7 +28,9 @@ def add_read_tools(mcp: FastMCP, service: RecallService, agent_of) -> None:
     async def recall(query: str, ctx: Context) -> str:
         """Search the user's long-term memory for a question or topic, for
         example "passport expiry" or "what did I decide about the thesis".
-        Returns the few relevant stored notes, or says nothing relevant is stored."""
+        Search the topic, not a narrow detail: for "what do I train on Monday",
+        recall "workout plan" and read Monday from the result. Returns the few
+        relevant stored notes, or says nothing relevant is stored."""
         agent = agent_of(ctx)
         return await anyio.to_thread.run_sync(service.tool_recall, agent, query)
 
