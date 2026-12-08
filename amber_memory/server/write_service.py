@@ -3,8 +3,12 @@
 Order of checks for remember / update_fact (design 7.2; every step is code):
 
 1. clean the text; a secret-shaped text is refused and nothing is kept;
-2. the quote must be the owner's own words from a recent message in the
-   holding area (sessions.py); otherwise refused ("no evidence");
+2. the quote must be the owner's own words from a recent message that this
+   app's prompt hook delivered (sessions.py); otherwise refused ("no
+   evidence"). An app that has no prompt hook (nothing delivered lately, such
+   as Claude Desktop chat) cannot prove the quote, so its write always goes to
+   the owner's inbox marked "unverified", with its quote as the evidence to
+   check; it is never written directly;
 3. on the worker: a named ``replaces`` must be a memory this agent can see;
    the closest stored memories are compared (rules.closest): the same fact
    already stored -> nothing written; a similar one with nothing named to
@@ -22,6 +26,7 @@ deleted. Every answer is plain text meant for the agent to relay honestly.
 
 import uuid
 from concurrent.futures import TimeoutError as FutureTimeout
+from datetime import datetime, timezone
 
 from memory_system import ActorContext, MemorySystemError, NotFoundError, schema
 from memory_system.retrieval.render import block, one_line
@@ -31,7 +36,7 @@ from ..guard import GUARD_NOTE
 from ..identity import agent_actor
 from ..writer import never_store, rules
 from ..writer.inbox import Inbox, InboxFull
-from .sessions import SessionBook, normalize
+from .sessions import MIN_QUOTE_CHARS, HeldMessage, SessionBook, normalize
 from .worker import MemoryWorker, Unavailable
 
 SERVER_ACTOR = ActorContext("system", "amber-server")
@@ -41,7 +46,9 @@ INBOX_HINT = ("They review it on their own computer (`python -m amber_memory inb
               "Tell them it is waiting for their approval, not that it was saved.")
 _WHY = {"not_explicit": "the user did not explicitly ask to remember it",
         "similar": "it may be a change to, or a rewording of, an existing memory",
-        "replaces": "it would replace an existing memory"}
+        "replaces": "it would replace an existing memory",
+        "unverified": ("this app cannot show the server the user's own typing, so the "
+                       "user checks the quote")}
 
 
 def _cmd() -> str:
@@ -97,7 +104,9 @@ class WriteService:
         if never_store.scan(text):
             return ("NOT saved: the text looks like it contains a secret ("
                     + ", ".join(never_store.kinds(text)) + "). Secrets are never stored.")
-        held = self.sessions.find_quote(quote)
+        held = self.sessions.find_quote(quote, agent)
+        if held is None and not self.sessions.hears_from(agent):
+            return self._unverified(agent, text, quote, event_date, replaces)
         if held is None:
             return ("NOT saved: `quote` must be the user's own words, copied exactly from "
                     "one of their recent messages in this conversation.")
@@ -129,6 +138,19 @@ class WriteService:
                                      event_date=event_date, replaces=replaces)
             return self._write(store, actor, agent, text, held, event_date, old)
         return self._run(job)
+
+    def _unverified(self, agent, text, quote, event_date, replaces) -> str:
+        """A hook-less app: the agent's quote cannot be checked, so the owner
+        checks it. Never a direct write, and secrets in the quote are refused."""
+        if not isinstance(quote, str) or len(normalize(quote)) < MIN_QUOTE_CHARS:
+            return ("NOT saved: give `quote`, the user's own words from this "
+                    "conversation that state the fact.")
+        if never_store.scan(quote):
+            return ("NOT saved: the quote looks like it contains a secret. "
+                    "Secrets are never stored.")
+        held = HeldMessage("", quote, datetime.now(timezone.utc), agent)
+        return self._propose(agent, text, held, "unverified", event_date=event_date,
+                             replaces=replaces)
 
     def update_fact(self, agent: str, memory_id, new_text, quote) -> str:
         if not memory_id:

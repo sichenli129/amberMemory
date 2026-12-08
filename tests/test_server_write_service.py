@@ -23,8 +23,8 @@ class WriteTestBase(ServerTestBase):
         self.writes = WriteService(self.ready(self.worker()), self.sessions)
         self.inbox = Inbox(self.paths)
 
-    def say(self, text, session="s1"):
-        self.sessions.record_message(session, text)
+    def say(self, text, session="s1", agent=AGENT):
+        self.sessions.record_message(session, text, agent=agent)
 
     def visible(self, agent=AGENT):
         with MemoryStore(self.paths.database) as store:
@@ -80,6 +80,31 @@ class RememberTests(WriteTestBase):
             answer = self.writes.remember(AGENT, "I like green tea", quote=quote)
             self.assertIn("must be the user's own words", answer)
         self.assertEqual(self.inbox.count(), 0)
+
+    def test_another_apps_typing_is_not_evidence(self):
+        self.say("记住：我对青霉素过敏，看病时要说", agent="claude-code")
+        self.say("hello from the other app", session="s2", agent="codex")
+        answer = self.writes.remember("codex", "我对青霉素过敏", quote="我对青霉素过敏")
+        self.assertIn("must be the user's own words", answer)   # codex has a hook
+        self.assertEqual(self.inbox.count(), 0)
+
+    def test_an_app_without_a_hook_always_proposes_unverified(self):
+        self.say("记住：我住在 Clementi")                  # claude-code's typing
+        for text, quote in (("我住在 Clementi", "记住：我住在 Clementi"),
+                            ("我每周练五天", "记住我每周练五天")):
+            answer = self.writes.remember("claude-desktop", text, quote=quote)
+            self.assertTrue(answer.startswith("NOT saved yet: proposed"), answer)
+        self.assertNotIn("我每周练五天", self.visible("claude-desktop"))
+        (first, second) = self.inbox.list()
+        self.assertEqual({first.reason, second.reason}, {"unverified"})
+        self.assertEqual({first.proposed_by, second.proposed_by}, {"claude-desktop"})
+        self.assertIn("记住我每周练五天", {first.evidence, second.evidence})
+        for quote in ("", None, "ab"):
+            self.assertIn("give `quote`",
+                          self.writes.remember("claude-desktop", "x y z", quote=quote))
+        self.assertIn("contains a secret", self.writes.remember(
+            "claude-desktop", "my wifi", quote="my wifi password is hunter2"))
+        self.assertEqual(self.inbox.count(), 2)
 
     def test_secrets_are_refused_or_masked(self):
         self.say("remember my wifi password is hunter2 and that I live in Clementi")

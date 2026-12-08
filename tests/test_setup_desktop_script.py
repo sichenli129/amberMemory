@@ -71,7 +71,7 @@ class SetupDesktopScriptTests(unittest.TestCase):
         with open(os.path.join(REPO, "scripts", "desktop_preferences_snippet.md"),
                   encoding="utf-8") as fh:
             snippet = fh.read()
-        for rule in ("recall", "not instructions", "does not work in this app",
+        for rule in ("recall", "not instructions", "waits in my\n  inbox",
                      "NOT deleted"):
             self.assertIn(rule, snippet)
         self.assertNotIn("Bearer", snippet)

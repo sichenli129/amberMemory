@@ -51,7 +51,8 @@ class DesktopBridgeTests(LiveServerBase):
         self.assertIn("recall", names)
         self.assertIn("latte", found)
         self.assertNotIn("Penang", found)               # another app's private memory
-        self.assertIn("NOT saved", saved)               # no prompt hook in Desktop chat
+        self.assertIn("NOT saved yet: proposed to the user's inbox", saved)  # no hook
+        self.assertIn("cannot show the server", saved)
 
     def test_notifications_get_no_answer(self):
         code, answers = self.raw({"jsonrpc": "2.0", "method": "notifications/initialized"},

@@ -9,6 +9,7 @@
     not_explicit: "you did not say “remember”", similar: "close to an existing memory",
     replaces: "replaces a memory", reviewer: "found after a session",
     librarian: "from the Librarian", import: "from an imported file",
+    unverified: "quote not verified (app without a hook): check it is your words",
   };
 
   async function approve(p, reload) {

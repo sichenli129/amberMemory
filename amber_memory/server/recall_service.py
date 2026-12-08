@@ -74,7 +74,7 @@ class RecallService:
             return {}
         message, session_id, cwd = fields
         previous = self.sessions.previous(session_id)
-        self.sessions.record_message(session_id, message)
+        self.sessions.record_message(session_id, message, agent=agent_id)
         mode = settings.auto_recall_mode(self.paths)
         if mode == "off":
             return {}

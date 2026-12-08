@@ -50,7 +50,7 @@ refused (DNS-rebinding protection).
 | Feature | Needs a prompt hook? | In an app with MCP tools only |
 |---|---|---|
 | Recall on every message | Yes | Only when the agent calls `recall` |
-| Evidence from the owner's real typing (M3 writes) | Yes | `remember` / `update_fact` answer "NOT saved" unless the quote is in a message a hook delivered recently (in any app); `forget` still files a request |
+| Evidence from the owner's real typing (M3 writes) | Yes | An app whose hook delivered nothing lately: every `remember` / `update_fact` goes to the owner's inbox marked `unverified` (the owner checks the quote); never direct. A quote only counts from the same app's own hook messages |
 | Read tools, the inbox, every memory rule | No | The same |
 
 ## Claude Code (done by `scripts/setup_claude_code.py`)
@@ -78,7 +78,8 @@ JSON-RPC line to `/mcp` with the `claude-desktop` token it reads from
   "args": ["-I", "-S", "<repo>/scripts/desktop_bridge.py", "claude-desktop"]}}
 ```
 
-Chat has no prompt hook: tools only (table above). `desktop_preferences_snippet.md`
+Chat has no prompt hook: tools only, and its writes always wait in the inbox as
+`unverified` (table above). `desktop_preferences_snippet.md`
 is optional text for the owner's personal preferences. This covers the Desktop
 app's chats on this PC only, not claude.ai on the web, the phone app, or cloud
 sessions.
