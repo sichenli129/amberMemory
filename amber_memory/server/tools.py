@@ -2,11 +2,16 @@
 forget, my_requests, show_evidence (write). Their docstrings are the tool
 descriptions agents read, so changing one changes what agents are told.
 
+Every call adds one line to the usage log (usage_log.py; no text, fail-soft).
+
 No owner powers here (see app.py)."""
+
+import time
 
 import anyio
 from mcp.server.fastmcp import Context, FastMCP
 
+from .. import usage_log
 from ..tokens import TokenBook
 from .recall_service import RecallService
 from .write_service import WriteService
@@ -23,6 +28,14 @@ def caller(tokens: TokenBook):
     return agent_of
 
 
+async def _logged(paths, agent, tool, call, *args, target=""):
+    """Run one tool's logic in a thread and add its usage line."""
+    started = time.perf_counter()
+    answer = await anyio.to_thread.run_sync(call, agent, *args)
+    usage_log.record(paths, agent, tool, answer, started, target=target)
+    return answer
+
+
 def add_read_tools(mcp: FastMCP, service: RecallService, agent_of) -> None:
     @mcp.tool()
     async def recall(query: str, ctx: Context) -> str:
@@ -32,7 +45,7 @@ def add_read_tools(mcp: FastMCP, service: RecallService, agent_of) -> None:
         recall "workout plan" and read Monday from the result. Returns the few
         relevant stored notes, or says nothing relevant is stored."""
         agent = agent_of(ctx)
-        return await anyio.to_thread.run_sync(service.tool_recall, agent, query)
+        return await _logged(service.paths, agent, "recall", service.tool_recall, query)
 
     @mcp.tool()
     async def timeline(after: str, before: str, ctx: Context) -> str:
@@ -40,7 +53,8 @@ def add_read_tools(mcp: FastMCP, service: RecallService, agent_of) -> None:
         `after` is included, `before` is not (after=2026-11-01, before=2026-11-08
         is one week)."""
         agent = agent_of(ctx)
-        return await anyio.to_thread.run_sync(service.tool_timeline, agent, after, before)
+        return await _logged(service.paths, agent, "timeline", service.tool_timeline,
+                             after, before)
 
 
 def add_write_tools(mcp: FastMCP, writes: WriteService, agent_of) -> None:
@@ -57,8 +71,8 @@ def add_write_tools(mcp: FastMCP, writes: WriteService, agent_of) -> None:
         it waits in the user's inbox (always, in an app where the server cannot see
         the user's typing). Tell the user exactly what the answer says."""
         agent = agent_of(ctx)
-        return await anyio.to_thread.run_sync(
-            writes.remember, agent, text, quote, event_date or None)
+        return await _logged(writes.paths, agent, "remember", writes.remember,
+                             text, quote, event_date or None)
 
     @mcp.tool()
     async def update_fact(memory_id: str, new_text: str, quote: str, ctx: Context) -> str:
@@ -66,8 +80,8 @@ def add_write_tools(mcp: FastMCP, writes: WriteService, agent_of) -> None:
         `memory_id` from a `recall` result ([id ...]); `new_text` the fact as it is
         now; `quote` the user's own words saying so, copied exactly."""
         agent = agent_of(ctx)
-        return await anyio.to_thread.run_sync(writes.update_fact, agent, memory_id,
-                                              new_text, quote)
+        return await _logged(writes.paths, agent, "update_fact", writes.update_fact,
+                             memory_id, new_text, quote, target=memory_id)
 
     @mcp.tool()
     async def forget(memory_id: str, ctx: Context, reason: str = "owner_request") -> str:
@@ -76,16 +90,18 @@ def add_write_tools(mcp: FastMCP, writes: WriteService, agent_of) -> None:
         `reason`: owner_request, outdated, incorrect, duplicate, changed_plan or
         mistaken_request. Never tell the user it was deleted."""
         agent = agent_of(ctx)
-        return await anyio.to_thread.run_sync(writes.forget, agent, memory_id, reason)
+        return await _logged(writes.paths, agent, "forget", writes.forget,
+                             memory_id, reason, target=memory_id)
 
     @mcp.tool()
     async def my_requests(ctx: Context) -> str:
         """Your deletion requests that still wait for the user's approval."""
         agent = agent_of(ctx)
-        return await anyio.to_thread.run_sync(writes.my_requests, agent)
+        return await _logged(writes.paths, agent, "my_requests", writes.my_requests)
 
     @mcp.tool()
     async def show_evidence(memory_id: str, ctx: Context) -> str:
         """The user's original words behind a memory (`memory_id` from `recall`)."""
         agent = agent_of(ctx)
-        return await anyio.to_thread.run_sync(writes.show_evidence, agent, memory_id)
+        return await _logged(writes.paths, agent, "show_evidence", writes.show_evidence,
+                             memory_id, target=memory_id)

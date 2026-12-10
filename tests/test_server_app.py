@@ -16,7 +16,7 @@ import urllib.request
 
 import uvicorn
 
-from amber_memory import settings, tokens
+from amber_memory import settings, tokens, usage_log
 from amber_memory.server.app import build_app
 from amber_memory.tokens import TokenBook
 from tests.serverkit import ServerTestBase
@@ -104,6 +104,10 @@ class HttpTests(LiveServerBase):
         self.assertIn("latte", found)
         self.assertIn("[id ", found)                # tools show ids for update/forget
         self.assertNotIn("Penang", private)        # another agent's private memory
+        month = os.listdir(usage_log.usage_dir(self.paths))[0][6:13]
+        logged = [(e["tool"], e["outcome"]) for e in usage_log.read_month(self.paths, month)]
+        self.assertEqual(logged[0], ("recall", "hit"))     # every tool call is logged
+        self.assertEqual(len(logged), 2)
 
     def test_remember_over_mcp_needs_a_message_the_hook_saw(self):
         from mcp import ClientSession
