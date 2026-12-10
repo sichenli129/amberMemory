@@ -20,6 +20,7 @@ Single files:
   owner_time.py    "now" in the owner's timezone
   guard.py         the note put in front of recalled memories
   recall_log.py    what auto-recall gave each message (ids only)
+  usage_log.py     one line per MCP tool call: outcome, ids, ms (no text)
   llm_router.py    an LLM alternative to the rule Router (evaluation only)
   server_probe.py  is the memory server running? (stdlib, no server import)
   __main__.py      python -m amber_memory  ->  cli.run.main
