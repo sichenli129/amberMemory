@@ -5,7 +5,8 @@ sessions.py        per-session memory in RAM: previous message, memories given
 recall_service.py  what happens to a message (the hook) and in the read tools
 write_service.py   the write tools: remember, update_fact, forget, my_requests,
                    show_evidence (rules from writer/)
-app.py             builds the HTTP app; the host and token check (_Guard)
+app.py             builds the HTTP app; the host and token check (Guard)
+remote.py          the narrower app for cloud connectors behind a tunnel (off by default)
 tools.py           the MCP tools agents see (their docstrings are the descriptions)
 hooks.py           /hook/prompt, /hook/session-end, /health
 __main__.py        `python -m amber_memory.server`

@@ -1,5 +1,5 @@
-"""The amber memory settings file: the on/off switch, the auto-recall mode, and
-the owner's timezone.
+"""The amber memory settings file: the on/off switch, the auto-recall mode, the
+owner's timezone, and remote access for cloud connectors (off by default).
 
 Three separate questions: does the database exist, is it healthy, is it
 enabled? Agents (through the memory server) may use amber memory only when it
@@ -20,6 +20,7 @@ is enabled AND healthy. The owner's commands always work regardless.
 
 import json
 import os
+import re
 
 from memory_system.lifecycle.launch import inspect_launch
 
@@ -205,3 +206,60 @@ def set_timezone(paths: MemoryPaths, value: str) -> None:
     if not isinstance(value, str) or not value.strip():
         raise ValueError("timezone must be text")
     _write(paths, timezone=value.strip())
+
+
+# -- remote access for cloud connectors (Claude's custom connectors) ------------------
+#
+# Off unless the owner turns it on. When on, the server opens a second listener,
+# still on 127.0.0.1, for a tunnel to forward to (server/remote.py). It accepts only
+# Host == public_host and only the tokens of the listed agents.
+
+DEFAULT_REMOTE_PORT = 47331
+_HOST_LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+_PUBLIC_HOST = re.compile(rf"^{_HOST_LABEL}(?:\.{_HOST_LABEL})+$")
+
+
+def _check_remote(paths: MemoryPaths, host, port, agents) -> dict:
+    """The remote-access values, validated; ValueError says what is wrong."""
+    from .identity import agent_actor           # late: identity is not a settings user
+    if not isinstance(host, str) or not _PUBLIC_HOST.match(host) or len(host) > 253:
+        raise ValueError("public_host must be a lowercase DNS name such as amber.example.com")
+    if host == "localhost" or host.endswith(".localhost") or host.replace(".", "").isdigit():
+        raise ValueError("public_host must be the tunnel's public name, not a local address")
+    if not isinstance(port, int) or isinstance(port, bool) or not 1024 <= port <= 65535:
+        raise ValueError("port must be a number from 1024 to 65535")
+    if port == server_port(paths):
+        raise ValueError("the remote port must differ from the server port")
+    if not isinstance(agents, list) or not agents:
+        raise ValueError("agents must be a non-empty list of agent ids")
+    for agent in agents:
+        try:
+            agent_actor(agent)
+        except Exception:
+            raise ValueError(f"not an agent id: {agent!r}") from None
+    return {"host": host, "port": port, "agents": sorted(set(agents))}
+
+
+def remote_access(paths: MemoryPaths):
+    """``{"host", "port", "agents"}`` when remote access is on, else None.
+    Missing, switched off or malformed reads as off (fail closed)."""
+    raw = _read(paths).get("remote_access")
+    if not isinstance(raw, dict) or raw.get("enabled") is not True:
+        return None
+    try:
+        return _check_remote(paths, raw.get("public_host"),
+                             raw.get("port", DEFAULT_REMOTE_PORT), raw.get("agents"))
+    except ValueError:
+        return None
+
+
+def set_remote_access(paths: MemoryPaths, public_host: str, agents: list,
+                      port: int = DEFAULT_REMOTE_PORT) -> None:
+    """Turn remote access on (validated). Takes effect when the server restarts."""
+    checked = _check_remote(paths, public_host, port, agents)
+    _write(paths, remote_access={"enabled": True, "public_host": checked["host"],
+                                 "port": checked["port"], "agents": checked["agents"]})
+
+
+def disable_remote_access(paths: MemoryPaths) -> None:
+    _write(paths, remote_access={"enabled": False})

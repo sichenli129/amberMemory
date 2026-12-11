@@ -12,7 +12,8 @@ the agent id (tokens.py). Requests whose Host header is not this server's own
 a web page in a browser cannot reach the server by pointing a name at it).
 
 Assembled here from tools.py (the MCP tools) and hooks.py (the hook routes and
-/health); this file keeps the host and token guard.
+/health); this file keeps the host and token guard. remote.py builds the second,
+narrower app for cloud connectors from the same parts.
 
 This app has NO owner powers. It never approves, rejects, hard-deletes,
 erases, approves procedures, searches as the owner, or runs sync_embeddings.
@@ -45,14 +46,14 @@ def _allowed_hosts(port: int) -> set:
     return {f"127.0.0.1:{port}", f"localhost:{port}"}
 
 
-def _new_mcp(port: int) -> FastMCP:
-    hosts = sorted(_allowed_hosts(port))
+def new_mcp(port: int, hosts: set, origins: list) -> FastMCP:
+    """A FastMCP app (stateless, JSON answers) that accepts only ``hosts``."""
     return FastMCP(
         "amber-memory", instructions=INSTRUCTIONS, host="127.0.0.1", port=port,
         stateless_http=True, json_response=True, log_level="WARNING",
         transport_security=TransportSecuritySettings(
-            enable_dns_rebinding_protection=True, allowed_hosts=hosts,
-            allowed_origins=[f"http://{h}" for h in hosts]))
+            enable_dns_rebinding_protection=True, allowed_hosts=sorted(hosts),
+            allowed_origins=origins))
 
 
 def build_app(service: RecallService, tokens: TokenBook, port: int,
@@ -60,29 +61,38 @@ def build_app(service: RecallService, tokens: TokenBook, port: int,
     """The ASGI app. ``service`` holds the worker and the session book; the
     write tools share that session book (the holding area)."""
     writes = writes or WriteService(service.worker, service.sessions)
-    mcp = _new_mcp(port)
+    hosts = _allowed_hosts(port)
+    mcp = new_mcp(port, hosts, [f"http://{h}" for h in sorted(hosts)])
     agent_of = caller(tokens)
     add_read_tools(mcp, service, agent_of)            # tools.py
     add_write_tools(mcp, writes, agent_of)
     add_hook_routes(mcp, service, tokens, reviewer)   # hooks.py
-    return _Guard(mcp.streamable_http_app(), tokens, _allowed_hosts(port))
+    return Guard(mcp.streamable_http_app(), tokens, hosts)
 
 
-class _Guard:
-    """ASGI wrapper: right Host header and a known token, or 401/403."""
+class Guard:
+    """ASGI wrapper: right Host header and a known token, or 401/403.
 
-    def __init__(self, app, tokens: TokenBook, hosts: set):
+    ``agents`` (optional) narrows which agents' tokens count; ``routes``
+    (optional) is the only paths served, anything else is 404."""
+
+    def __init__(self, app, tokens: TokenBook, hosts: set, agents=None, routes=None):
         self.app, self.tokens, self.hosts = app, tokens, hosts
+        self.agents, self.routes = agents, routes
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
         headers = {k.decode("latin-1").lower(): v.decode("latin-1")
                    for k, v in scope.get("headers", [])}
+        if self.routes is not None and scope.get("path") not in self.routes:
+            return await JSONResponse({"error": "not found"}, status_code=404)(
+                scope, receive, send)
         if headers.get("host") not in self.hosts:
             return await JSONResponse({"error": "wrong host"}, status_code=403)(
                 scope, receive, send)
-        if self.tokens.agent_for(headers.get("authorization")) is None:
+        agent = self.tokens.agent_for(headers.get("authorization"))
+        if agent is None or (self.agents is not None and agent not in self.agents):
             return await JSONResponse({"error": "unknown token"}, status_code=401)(
                 scope, receive, send)
         return await self.app(scope, receive, send)

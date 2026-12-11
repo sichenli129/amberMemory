@@ -84,6 +84,29 @@ is optional text for the owner's personal preferences. This covers the Desktop
 app's chats on this PC only, not claude.ai on the web, the phone app, or cloud
 sessions.
 
+## Cloud connectors (Claude's custom connectors, for example Claude Duet)
+
+Claude's custom connectors are reached from Anthropic's cloud over HTTPS, so they
+need a public address: a tunnel (for example Cloudflare Tunnel) forwarding to a
+second, narrower listener. It is off unless the owner turns on `remote_access` in
+`settings.json`:
+
+```json
+"remote_access": {"enabled": true, "public_host": "amber.example.com",
+                  "port": 47331, "agents": ["claude-duet"]}
+```
+
+and restarts the server. That listener (`remote.py`) is still bound to 127.0.0.1
+and serves only `/mcp`: no hooks, no `/health`. It accepts only
+`Host: <public_host>` and only the tokens of the agents listed (create one with
+`python -m amber_memory token-new claude-duet`); a local app's token is refused
+there. The tunnel must forward `https://<public_host>` to
+`http://127.0.0.1:<port>` and keep the original `Host` header (cloudflared's
+default). In Claude's "Add custom connector" dialog: URL
+`https://<public_host>/mcp`, sign-in **API key**, send as
+**Authorization: Bearer**, the key the token file holds. A cloud connector has no
+prompt hook: tools only, and its writes wait in the inbox as `unverified`.
+
 ## Another app
 
 1. `python -m amber_memory token-new <app-id>` (the owner, at the console).
