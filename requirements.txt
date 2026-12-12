@@ -1,0 +1,26 @@
+# amberMemory dependencies. Install into a virtual environment:
+#   python -m venv .venv
+#   .venv\Scripts\activate
+#   pip install -r requirements.txt
+#
+# Versions below were tested together on Windows 11 + Python 3.13 (2026-12-11).
+# memory_system/ itself needs only the standard library.
+
+# Memory server. The code uses mcp 1.x's FastMCP; mcp 2.x renamed it.
+mcp>=1.30,<2
+starlette==1.10.0
+uvicorn==0.56.0
+
+# Control UI (desktop window)
+pywebview==6.2.1
+
+# DeepSeek and API embedders, through the OpenAI SDK: the after-session reviewer
+# (writer/extractors.py), API embedder presets (embedders/api.py), the LLM Router
+# and the bench. Not in the tested set above: pin it after `pip show openai`.
+openai>=1.0,<4
+
+# Local embedding models (local-qwen3-0.6b / local-bge-m3).
+# Not needed if you choose an API embedder (dashscope, siliconflow, gemini).
+sentence-transformers==6.3.0
+torch==2.15.0          # the PyPI wheel on Windows is CPU-only; for a GPU use pytorch.org's index
+modelscope==1.40.3      # used by `embedder-download` to fetch the model once
