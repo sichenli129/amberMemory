@@ -9,6 +9,7 @@ sets a strict Content-Security-Policy and app.js writes text, never HTML).
 
 from memory_system import inspect_launch
 
+from ..work import Work
 from ..owner import OwnerActionError
 from ..paths import MemoryPaths
 from .inbox_api import InboxApi
@@ -21,6 +22,7 @@ from .status_api import StatusApi
 
 class Backend(StatusApi, MemoriesApi, InboxApi, RecordsApi, LibrarianApi):
     ACTIONS = (
+        "work_projects", "work_detail", "work_archive", "work_correct",
         "status", "get_settings", "set_setting",
         "list_memories", "search_memories", "evidence",
         "preview_add", "confirm_add", "correct_memory",
@@ -35,6 +37,26 @@ class Backend(StatusApi, MemoriesApi, InboxApi, RecordsApi, LibrarianApi):
         self._paths = paths
         self._previews = PreviewBook()
         self._librarian_obj = None
+
+    def work_projects(self, offset=0):
+        return Work(self._paths).run("list", "owner", offset=offset)
+
+    def work_detail(self, name, offset=0):
+        work = Work(self._paths)
+        data = work.run("view", "owner", name)
+        data["history"] = work.run("history", "owner", name, offset=offset)
+        return data
+
+    def work_archive(self, name, archived):
+        return Work(self._paths).run("archive" if archived else "restore", "owner", name)
+
+    def work_correct(self, name, rev, fields):
+        allowed = {"goal", "requirements", "progress", "next_step", "decisions",
+                   "blockers", "verified", "refs"}
+        if not isinstance(fields, dict) or not fields.keys() <= allowed:
+            raise OwnerActionError("Invalid work fields.")
+        return Work(self._paths).run("owner", "owner", name, rev=rev,
+                                    done="Owner correction", **fields)
 
     def _healthy(self) -> bool:
         return inspect_launch(self._paths.database).is_healthy

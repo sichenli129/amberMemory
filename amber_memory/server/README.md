@@ -9,3 +9,5 @@ Authenticate each app before accessing scoped views. Hook failures yield empty c
 ## Navigation
 
 [Package entry point](__init__.py) · [Tests](../../tests/README.md) · [Architecture](../../docs/architecture.md)
+
+[work_tools.py](work_tools.py) registers five project operations. See [Work](../../docs/design/work-v1.md).

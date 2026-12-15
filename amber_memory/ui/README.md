@@ -9,3 +9,5 @@ Use the desktop entry point. Only validated UI actions reach owner code. Closing
 ## Navigation
 
 [Package entry point](__init__.py) · [Tests](../../tests/README.md) · [Architecture](../../docs/architecture.md)
+
+[page_work.js](static/js/page_work.js) displays project history and allows corrections and archival.

@@ -32,7 +32,7 @@ controls sensitive changes. Read the [system diagram](docs/architecture.md),
 | `scripts/` | Set-up, autostart, hook client, desktop icon | [Map](scripts/README.md) |
 | `tests/` | One test file per concern | [Map](tests/README.md) |
 | `design/` | Plan, approved design, milestone records, settled topics (the *why*) | [Map](design/README.md) |
-| `docs/` | Architecture, operations, testing, design and decision records | [Map](docs/README.md) |
+| `docs/` | Architecture, operations, testing, [Work](docs/design/work-v1.md) and decision records | [Map](docs/README.md) |
 | `教学笔记/` | Chinese notes for the owner, one per topic or milestone | [Map](教学笔记/README.md) |
 | `tools/` | Repository checks | [tools](tools/README.md) |
 | `templates/` | Module, design and decision templates | [templates](templates/README.md) |

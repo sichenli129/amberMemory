@@ -9,3 +9,5 @@ only in `../../CURRENT_VERSION.md`; the active plan lives in
 reverse, record that choice in `../decisions/` and link it.
 
 Historical v2 records from the original store project are [amber_memory_v2_design.md](amber_memory_v2_design.md) and [amber_memory_v2_schema.md](amber_memory_v2_schema.md). See [milestones](../../design/README.md) for subsequent work.
+
+[Work V1](work-v1.md) · Cross-session handoff

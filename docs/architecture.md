@@ -45,3 +45,7 @@ See the [host map](../amber_memory/README.md) and [store contract](../memory_sys
 The server keeps original prompts in session RAM for quote checks. Codex
 preprocessing affects only automatic retrieval. Search uses rule routing,
 full-text and vector ranking, then session deduplication before injection.
+
+## Work
+
+Authenticated MCP clients → work_tools → Work → work.sqlite3. The desktop bridge exposes owner correction and archival. See [storage decision](decisions/0001-work-storage.md).

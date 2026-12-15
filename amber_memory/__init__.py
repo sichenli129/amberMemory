@@ -3,6 +3,8 @@
 memory_system/ is the portable store (standard library only, its own README).
 Everything owner- and PC-specific lives here. Read only the part your task needs.
 
+work.py      Work project snapshots and versioned updates
+
 Folders (each __init__.py is that folder's map):
   server/      the always-on memory server: MCP tools, prompt hook, recall (M2)
   writer/      writing memories: never-store, rules, inbox, reviewer (M3)

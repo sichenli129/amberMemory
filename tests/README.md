@@ -20,3 +20,5 @@ Every test uses a temporary runtime folder and synthetic text, never `C:\amberDa
 | Scripts (`scripts/`) | `test_setup_script.py`, `test_setup_desktop_script.py`, `test_desktop_bridge.py` (Claude Desktop's stdio bridge against a real server), `test_desktop_shortcut.py` |
 
 A new test file goes in this table in the same commit (`test_code_maps.py` checks).
+
+test_work.py — Work MCP handoff, hooks, stale revisions and owner controls.

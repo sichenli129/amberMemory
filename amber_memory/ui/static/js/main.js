@@ -3,7 +3,7 @@
 
 (function (A) {
   const h = A.h;
-  const ORDER = ["overview", "inbox", "memories", "librarian", "records", "settings"];
+  const ORDER = ["overview", "inbox", "memories", "work", "librarian", "records", "settings"];
   const badges = {};
 
   function theme() {

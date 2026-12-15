@@ -16,6 +16,7 @@ librarian_api.py the Librarian's three actions, and the window snapshot it reads
 librarian/       the Librarian (chat about the memory, import; it only proposes)
 __main__.py      opens the window (amber.ico: its icon, scripts/draw_icon.py)
 
+page_work.js       project handoffs and owner corrections
 static/ (the page; every file builds text nodes, never HTML from strings):
   index.html, app.css     shell with the strict policy; amber's few style additions
   js/dom.js               h() element builder, icons, date formats

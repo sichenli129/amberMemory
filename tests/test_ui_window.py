@@ -78,6 +78,15 @@ CHILD = textwrap.dedent(r"""
             out["memories"] = ask(window, "window.Amber.api('status').then(s => s.memories_current)")
             out["bridge_names"] = ask(window, "Object.keys(window.pywebview.api)")
             out["private"] = ask(window, "window.pywebview.api.call('_store', []).then(a => a.error)")
+            from amber_memory.work import Work
+            Work(paths).run("create", "demo", "Demo", goal="Verify handoff", done="Created")
+            window.evaluate_js("location.hash = 'work'")
+            out["work"] = ask(window, "new Promise(r => { let clicked = false; const t = () => {"
+                              "const root = document.getElementById('main');"
+                              "const b = Array.from(root.querySelectorAll('button')).find(x => x.textContent === 'Demo');"
+                              "if (b && !clicked) {clicked = true; b.click();}"
+                              "if (root.textContent.includes('Verify handoff')) r(true);"
+                              "else setTimeout(t, 100); }; t(); })")
             out["listening"] = listening()
         except Exception as exc:
             out["error"] = repr(exc)
@@ -114,6 +123,7 @@ class WindowTests(unittest.TestCase):
             self.skipTest(f"no window could be opened here (exit {done.returncode})")
         result = json.loads(lines[-1][7:])
         self.assertNotIn("error", result)
+        self.assertTrue(result["work"])
         self.assertEqual(result["title"], "Overview")
         self.assertEqual(result["memories"], 0)
         self.assertEqual(result["bridge_names"], ["call"])

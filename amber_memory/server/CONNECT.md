@@ -98,3 +98,12 @@ sessions.
 
 Verify the app's MCP and hook documentation before writing its config; do not
 guess the config format.
+
+## Work V1
+
+Keep the existing UserPromptSubmit hook. Add two command hooks using its same
+interpreter and script path, appending ` work` after the agent id. Use a 3-second
+timeout. For PostToolUse match `^apply_patch$` in Codex and
+`^(Edit|Write|MultiEdit|NotebookEdit)$` in Claude Code. For Stop omit the matcher.
+Restart the server and reload clients after installation. Check the tool list for
+project_create and project_resume. See [Work](../../docs/design/work-v1.md).

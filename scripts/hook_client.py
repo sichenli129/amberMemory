@@ -90,7 +90,7 @@ def _unchunk(data: bytes) -> bytes:
     return b"".join(out)
 
 
-ENDPOINTS = {"prompt": "/hook/prompt", "session-end": "/hook/session-end"}
+ENDPOINTS = {"work": "/hook/work", "prompt": "/hook/prompt", "session-end": "/hook/session-end"}
 
 
 def main(argv) -> int:
@@ -109,8 +109,21 @@ def main(argv) -> int:
         body = sys.stdin.buffer.read()
         if not token or not body:
             return 0
+        if endpoint == ENDPOINTS["work"]:
+            event = json.loads(body)
+            if event.get("hook_event_name") == "PostToolUse":
+                import re
+                params = event.get("tool_input") or {}
+                path = params.get("file_path") or params.get("path") or ""
+                patch = params.get("command") or params.get("input", "")
+                paths = [path] + re.findall(r"^\*\*\* (?:Add|Update|Delete) File: (.+)$", patch, re.M)
+                if not any(re.search(r"\.(py|js|ts|tsx|jsx|c|cpp|h|hpp|cs|java|kt|go|rs|rb|php|swift|sql|sh|ps1|html|css|vue|toml|json|ya?ml|ini|ipynb)$",
+                                     item.strip(), re.I) for item in paths):
+                    return 0
+            body = json.dumps({k: event.get(k) for k in
+                               ("session_id", "hook_event_name", "stop_hook_active")}).encode()
         answer = json.loads(_post(_port(home), token, body, endpoint).decode("utf-8"))
-        if endpoint == ENDPOINTS["prompt"] and isinstance(answer, dict) and answer:
+        if endpoint in (ENDPOINTS["prompt"], ENDPOINTS["work"]) and isinstance(answer, dict) and answer:
             sys.stdout.buffer.write(json.dumps(answer, ensure_ascii=False).encode("utf-8"))
     except Exception:
         pass                                   # never affect the prompt

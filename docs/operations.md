@@ -22,3 +22,7 @@ See [scripts](../scripts/README.md) for optional Windows logon startup and
 To restore legacy Codex routing, create an empty legacy-codex-recall.flag
 in the runtime home. Remove it to re-enable preprocessing on the next prompt.
 Never commit credentials or runtime files.
+
+## Work
+
+See [hook setup](../amber_memory/server/CONNECT.md#work-v1). To disable reminders remove only the two Work command hooks from each client and reload. Back up work.sqlite3 separately with SQLite backup. Archive a project to end its active bindings.

@@ -7,6 +7,7 @@ recall_service.py  what happens to a message (the hook) and in the read tools
 write_service.py   the write tools: remember, update_fact, forget, my_requests,
                    show_evidence (rules from writer/)
 app.py             builds the HTTP app; the host and token check (_Guard)
+work_tools.py      Work MCP tools backed by amber_memory/work.py
 tools.py           the MCP tools agents see (their docstrings are the descriptions)
 hooks.py           /hook/prompt, /hook/session-end, /health
 __main__.py        `python -m amber_memory.server`

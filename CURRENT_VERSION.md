@@ -36,3 +36,7 @@ List recall measured 0.65. Cross-language duplicates can surface as similar.
 An agent with shell access to its app token can call the prompt hook.
 Quote matching guards against accidents and injected tool use, not a hostile
 local process. Session history and deduplication reset on server restart.
+
+## Work V1 · 2026-12-16
+
+Five project tools, separate revisioned storage, owner controls and optional edit reminders. Local MCP tests exercise independent conversations. Model compliance and token cost have no field measurements.

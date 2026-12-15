@@ -19,3 +19,5 @@ Start at the CLI, server or UI entry point. Resolve the runtime home before comp
 - [server](server/README.md) — Owns loopback MCP, prompt hooks, transient sessions and the worker queue.
 - [ui](ui/README.md) — Hosts the desktop bridge, local assets and owner confirmation flows.
 - [writer](writer/README.md) — Checks evidence and sensitive text before routing agent writes and proposals.
+
+[work.py](work.py) owns shared project snapshots, bindings and immutable deltas in work.sqlite3.

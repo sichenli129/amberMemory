@@ -53,6 +53,7 @@ brackets its name for open_page.
   the Librarian reads it and proposes facts to the Inbox, each with a quote from
   the file. "New chat" forgets this chat; the chat is kept only in this window's
   memory, never on disk.
+- "Work" (work): shared project snapshots, version history, corrections and archiving.
 - "Recall log" (records): for each recent message: when, which app, the outcome,
   which memories were given and why, cost in tokens and ms; and below it the end of the
   memory server's log (states and counts only, never memory text). Outcomes:

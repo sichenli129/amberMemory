@@ -13,7 +13,7 @@ from ...writer import never_store
 
 KINDS = ("setting", "approve_proposal", "reject_proposal", "decide_request", "backup",
          "open_page")
-PAGES = ("overview", "inbox", "memories", "librarian", "records", "settings")
+PAGES = ("overview", "inbox", "memories", "work", "librarian", "records", "settings")
 MAX_WHY = 300
 MAX_FOLDER = 1000
 
