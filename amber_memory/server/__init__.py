@@ -2,6 +2,7 @@
 
 worker.py          the one thread that owns the store and the embedding model
 sessions.py        per-session memory in RAM: previous message, memories given
+prompt_router.py   clean Codex screenshot prompts and route recall follow-ups
 recall_service.py  what happens to a message (the hook) and in the read tools
 write_service.py   the write tools: remember, update_fact, forget, my_requests,
                    show_evidence (rules from writer/)

@@ -1,13 +1,13 @@
 # scripts/ — map
 
-Small programs the owner runs once (set-up, icons) and the hook Claude Code runs.
+Small programs the owner runs once (set-up, icons) and the hooks clients run.
 None is imported by `amber_memory/`.
 
 | File | What |
 |---|---|
-| `hook_client.py` | Claude Code's prompt and session-end hook: forwards the message to the memory server (standard library only) |
+| `hook_client.py` | Forwards Claude Code and Codex prompts and Claude Code session-end events to the memory server (standard library only) |
 | `setup_claude_code.py` | Connects Claude Code to the server: MCP entry, hooks, app token (owner runs it) |
-| `desktop_bridge.py` | Claude Desktop chat's local MCP server: relays stdio JSON-RPC to the server's `/mcp` with the app token (standard library only) |
+| `desktop_bridge.py` | Local MCP bridge for Claude Desktop and Codex: relays stdio JSON-RPC to the server's `/mcp` with the app token (standard library only) |
 | `setup_claude_desktop.py` | Connects Claude Desktop chat: app token, `amber` entry in `claude_desktop_config.json` (owner runs it) |
 | `desktop_preferences_snippet.md` | Optional text for Claude Desktop's personal preferences: when to use the memory tools |
 | `install_autostart.ps1` | Starts the memory server at Windows logon (Task Scheduler); `-Remove` undoes it |

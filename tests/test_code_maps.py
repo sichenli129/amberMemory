@@ -1,8 +1,8 @@
-"""The tidiness and reading rules (CLAUDE.md), checked: the root map names every
+"""The tidiness and reading rules (AGENTS.md), checked: the root map names every
 area and states the rules; every folder's map (README.md, or a package's
 __init__.py docstring) names each of its files; no file over the size limit,
 no function over the length limit; every module says what it is. So an agent
-reads CLAUDE.md, then one map, then only the file it needs."""
+reads AGENTS.md, then one map, then only the file it needs."""
 
 import ast
 import os
@@ -83,13 +83,18 @@ class CodeMapTests(unittest.TestCase):
 
     def test_root_map_names_every_area_and_states_the_rules(self):
         with open(os.path.join(REPO, "CLAUDE.md"), encoding="utf-8") as fh:
+            self.assertEqual(fh.read().strip(), "@AGENTS.md")
+        with open(os.path.join(REPO, "AGENTS.md"), encoding="utf-8") as fh:
+            rules = fh.read()
+        with open(os.path.join(REPO, "README.md"), encoding="utf-8") as fh:
             root = fh.read()
-        for heading in ("## The reading rule", "## Where everything is", "## Adding code"):
-            self.assertIn(heading, root)
+        self.assertIn("## Where everything is", root)
+        for heading in ("## The reading rule", "## Adding code"):
+            self.assertIn(heading, rules)
         areas = [d for d in os.listdir(REPO) if os.path.isdir(os.path.join(REPO, d))
                  and not d.startswith(".") and d not in SKIP]
         self.assertEqual([a for a in areas if f"`{a}/" not in root], [],
-                         "add each top-level folder to CLAUDE.md's map")
+                         "add each top-level folder to README.md's map")
         unmapped = [a for a in areas if not os.path.exists(os.path.join(REPO, a, "README.md"))
                     and not os.path.exists(os.path.join(REPO, a, "__init__.py"))]
         self.assertEqual(unmapped, [], "give each area a README.md map")

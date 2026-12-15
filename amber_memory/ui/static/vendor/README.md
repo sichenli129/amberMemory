@@ -6,7 +6,7 @@ its folder and must stay with the files.
 
 | Folder | Package | Version | License | What was copied |
 |---|---|---|---|---|
-| `tabler/` | `@tabler/core` (https://github.com/tabler/tabler) | 1.7.5 | MIT, Copyright (c) 2018-2026 The Tabler Authors | `dist/css/tabler.min.css` only (no JavaScript). `LICENSE` is the repository's MIT text (the npm package has none of its own; the CSS header points to it) |
+| `tabler/` | `@tabler/core` (https://github.com/tabler/tabler) | 1.7.5 | MIT, Copyright (c) 2018-2026 The Tabler Authors | the upstream dist/css/tabler.min.css only (no JavaScript). `LICENSE` is the repository's MIT text (the npm package has none of its own; the CSS header points to it) |
 | `tabler-icons/` | `@tabler/icons` (https://github.com/tabler/tabler-icons) | 3.51.0 | MIT, Copyright (c) 2020-2026 Paweł Kuna | `LICENSE`; 27 icon shapes from `tabler-nodes-outline.json`, written into `../js/icons.js` |
 
 Checks made when copying:

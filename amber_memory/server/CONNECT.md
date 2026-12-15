@@ -1,5 +1,7 @@
 # Connecting an agent to the amber memory server
 
+For Codex, follow the [local bridge and prompt hook guide](../../教学笔记/18_连接Codex.md). Use a separate app identity for each client.
+
 For an AI coding agent (or developer) connecting an MCP-capable app to the
 server. The server runs on the memory owner's own computer; everything below is
 local.
@@ -79,7 +81,7 @@ JSON-RPC line to `/mcp` with the `claude-desktop` token it reads from
 ```
 
 Chat has no prompt hook: tools only, and its writes always wait in the inbox as
-`unverified` (table above). `desktop_preferences_snippet.md`
+`unverified` (table above). `scripts/desktop_preferences_snippet.md`
 is optional text for the owner's personal preferences. This covers the Desktop
 app's chats on this PC only, not claude.ai on the web, the phone app, or cloud
 sessions.

@@ -1,11 +1,12 @@
-# docs/ — map
+# Documentation map
 
-The design record of Amber Memory v2 Stages 0–6, copied unchanged from
-`C:\amber3000_v0.0.1` (commit d1862cc) on 2026-11-17. `memory_system/` comments
-point to them at this path. They describe the v0.0.1 world (web UI, shards); the
-current plan for v0.1.0 is in `../design/`.
-
-| File | What |
+| Area | Responsibility |
 |---|---|
-| `design/amber_memory_v2_design.md` | The Memory v2 product contract (Stages 0–6) |
-| `design/amber_memory_v2_schema.md` | The approved schema and API of `memory_system` |
+| [architecture.md](architecture.md) | Flows and trust boundaries |
+| [operations.md](operations.md) | Setup, startup and rollback |
+| [testing.md](testing.md) | Verification commands |
+| [design/](design/README.md) | Capability designs, amber_memory_v2_design.md and amber_memory_v2_schema.md |
+| [decisions/](decisions/README.md) | Architecture decisions |
+
+The v2 design records preserve the previous project at commit d1862cc.
+See [the milestone index](../design/README.md) for subsequent host decisions.

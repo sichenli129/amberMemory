@@ -367,5 +367,4 @@ From the folder that contains `memory_system/`:
 python -m unittest discover -s memory_system/tests -t . -v
 ```
 
-A host may also pull them into its own suite (amber3000 does this in
-`tests/test_memory_v2_amber.py` via `load_tests`).
+The host includes these through `load_tests` in [boundary tests](../tests/test_boundaries.py).

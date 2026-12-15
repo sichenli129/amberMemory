@@ -38,10 +38,14 @@ class ClaudeCliTests(unittest.TestCase):
             fh.write(STAND_IN)
         if os.name == "nt":
             self.cli = os.path.join(self.tmp.name, "claude.cmd")
-            # cmd.exe reads batch files in the system code page, not UTF-8 (the
-            # temporary folder may contain the user's non-ASCII name).
-            with open(self.cli, "w", encoding="mbcs") as fh:
-                fh.write(f'@"{sys.executable}" "{script}" %*\n')
+            # Keep batch text ASCII. Let Windows expand both Unicode paths
+            # at runtime, independent of the active console code page.
+            from unittest.mock import patch
+            interpreter = patch.dict(os.environ, AMBER_TEST_PYTHON=sys.executable)
+            interpreter.start()
+            self.addCleanup(interpreter.stop)
+            with open(self.cli, "w", encoding="ascii") as fh:
+                fh.write('@"%AMBER_TEST_PYTHON%" "%~dp0fake_claude.py" %*\n')
         else:
             self.cli = os.path.join(self.tmp.name, "claude")
             with open(self.cli, "w", encoding="utf-8") as fh:

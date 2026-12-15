@@ -14,3 +14,16 @@ tokens.json
 
 # Local Claude Code settings
 .claude/settings.local.json
+
+# Local development and private files
+secret.json
+.env.*
+/data/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
