@@ -143,6 +143,18 @@ class HookClientTests(LiveServerBase):
                               capture_output=True, env=environment, timeout=30)
         return done.returncode, done.stdout.decode("utf-8"), time.perf_counter() - started
 
+    def test_codex_and_claude_hooks_can_recall_independently(self):
+        tokens.new_token(self.paths, "codex")
+        for agent in ("codex", "claude-code"):
+            with self.subTest(agent=agent):
+                payload = self.payload("does the owner drink coffee in the morning")
+                payload.update(session_id=agent + "-test", hook_event_name="UserPromptSubmit")
+                code, out, _ = self.run_hook(payload, agent=agent)
+                self.assertEqual(code, 0)
+                hook = json.loads(out)["hookSpecificOutput"]
+                self.assertEqual(hook["hookEventName"], "UserPromptSubmit")
+                self.assertIn("latte", hook["additionalContext"])
+
     def test_it_prints_the_servers_answer(self):
         code, out, seconds = self.run_hook(self.payload("does the owner drink coffee in the morning"))
         self.assertEqual(code, 0)
