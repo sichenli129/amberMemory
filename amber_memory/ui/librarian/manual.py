@@ -14,7 +14,7 @@ HOW AMBER MEMORY WORKS
   * The prompt hook: on every message the owner types, auto-recall looks for
     relevant memories. Mode "off": nothing. "shadow": it only writes to the Recall
     log what it would have added. "on": it adds them to the message, and the owner
-    sees the line "🧠 amber memory: N memories added". A memory is given at most
+    sees the line "🧠 amber memory: N memories recalled". A memory is given at most
     once per session.
   * Tools: recall (search), timeline (dated events in a period), remember,
     update_fact, forget, my_requests, show_evidence.

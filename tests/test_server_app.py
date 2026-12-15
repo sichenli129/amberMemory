@@ -160,7 +160,7 @@ class HookClientTests(LiveServerBase):
         self.assertEqual(code, 0)
         answer = json.loads(out)
         self.assertIn("latte", answer["hookSpecificOutput"]["additionalContext"])
-        self.assertIn("1 memory added", answer["systemMessage"])
+        self.assertIn("1 memory recalled", answer["systemMessage"])
 
     def test_the_session_end_call_prints_nothing(self):
         environment = dict(os.environ, AMBER_MEMORY_HOME=self.home)

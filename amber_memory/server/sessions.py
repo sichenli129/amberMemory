@@ -50,6 +50,7 @@ class HeldMessage:
 
 @dataclass
 class Session:
+    last_recall: Optional[tuple] = None
     previous: Optional[str] = None
     given: set = field(default_factory=set)
     seen: float = 0.0
@@ -122,9 +123,15 @@ class SessionBook:
                         best = held
             return best
 
-    def record_given(self, session_id: str, memory_ids) -> None:
+    def last_count(self, session_id, agent):
+        with self._lock:
+            last = self._get(session_id).last_recall
+            return last[1] if last and last[0] == agent else None
+
+    def record_given(self, session_id: str, memory_ids, *, agent=None) -> None:
         with self._lock:
             session = self._get(session_id)
+            session.last_recall = (agent, len(memory_ids))
             session.given.update(memory_ids)
             if len(session.given) > MAX_GIVEN:       # a very long session: start afresh
                 session.given = set(memory_ids)

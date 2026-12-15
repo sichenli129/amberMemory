@@ -33,6 +33,7 @@ from ..guard import GUARD_NOTE
 from ..identity import agent_actor
 from ..owner_time import owner_now
 from .sessions import SessionBook
+from . import prompt_router
 from .worker import MemoryWorker, Unavailable
 
 DEADLINE_SEC = 2.0
@@ -83,6 +84,21 @@ class RecallService:
                  "project": os.path.basename(str(cwd).rstrip("\\/")) if cwd else ""}
         if settings.project_is_off(self.paths, cwd):
             return self._finish(entry, started, "skipped:project_off")
+        if agent_id == "codex" and not os.path.exists(
+                os.path.join(self.paths.home, "legacy-codex-recall.flag")):
+            message, previous, kind = prompt_router.plan(message, previous)
+            if kind != "search" or not message.strip():
+                entry.update(route=kind, tokens=0, memories=[])
+                self._finish(entry, started, "nothing")
+                if kind == "recent" and mode == "on":
+                    count = self.sessions.last_count(session_id, agent_id)
+                    if count is not None:
+                        return {"hookSpecificOutput": {
+                            "hookEventName": "UserPromptSubmit",
+                            "additionalContext": (
+                                f"Last nonempty automatic recall in this session returned {count} "
+                                "notes. Refer to the earlier recall block for their contents.")}}
+                return {}
         already = self.sessions.given(session_id)
         query = search_text(message)
         if previous:
@@ -124,13 +140,14 @@ class RecallService:
             return self._finish(entry, started, "nothing")
         if mode == "shadow":
             return self._finish(entry, started, "shadow")
-        self.sessions.record_given(session_id, [m.memory.record.id for m in fresh])
+        self.sessions.record_given(session_id, [m.memory.record.id for m in fresh],
+                                   agent=entry["agent"])
         self._finish(entry, started, "injected")
         text = GUARD_NOTE + block(m.line for m in fresh)
         return {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit",
                                        "additionalContext": text},
                 "systemMessage": f"🧠 amber memory: {len(fresh)} "
-                                 f"memor{'y' if len(fresh) == 1 else 'ies'} added"}
+                                 f"memor{'y' if len(fresh) == 1 else 'ies'} recalled"}
 
     def _finish(self, entry, started, outcome, detail=""):
         entry["outcome"] = outcome
