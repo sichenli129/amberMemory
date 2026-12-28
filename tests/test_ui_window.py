@@ -79,7 +79,10 @@ CHILD = textwrap.dedent(r"""
             out["bridge_names"] = ask(window, "Object.keys(window.pywebview.api)")
             out["private"] = ask(window, "window.pywebview.api.call('_store', []).then(a => a.error)")
             from amber_memory.work import Work
-            Work(paths).run("create", "demo", "Demo", goal="Verify handoff", done="Created")
+            work = Work(paths)
+            created = work.run("create", "demo", "Demo", goal="Verify handoff", done="Created")
+            work.run("chapter", "demo", "Demo", created["session"], section="notes",
+                     title="Details", body="Chapter text")
             window.evaluate_js("location.hash = 'work'")
             out["work"] = ask(window, "new Promise(r => { let clicked = false; const t = () => {"
                               "const root = document.getElementById('main');"
@@ -87,6 +90,13 @@ CHILD = textwrap.dedent(r"""
                               "if (b && !clicked) {clicked = true; b.click();}"
                               "if (root.textContent.includes('Verify handoff')) r(true);"
                               "else setTimeout(t, 100); }; t(); })")
+            out["doc"] = ask(window, "new Promise(r => { const t = () => {"
+                             "const root = document.getElementById('main');"
+                             "if (root.textContent.includes('Chapter text')) return r(true);"
+                             "const b = Array.from(root.querySelectorAll('button'));"
+                             "const open = b.find(x => x.textContent === 'Details') || "
+                             "b.find(x => x.textContent === '查看目录');"
+                             "if (open) open.click(); setTimeout(t, 150); }; t(); })")
             out["listening"] = listening()
         except Exception as exc:
             out["error"] = repr(exc)
@@ -124,6 +134,7 @@ class WindowTests(unittest.TestCase):
         result = json.loads(lines[-1][7:])
         self.assertNotIn("error", result)
         self.assertTrue(result["work"])
+        self.assertTrue(result["doc"])
         self.assertEqual(result["title"], "Overview")
         self.assertEqual(result["memories"], 0)
         self.assertEqual(result["bridge_names"], ["call"])

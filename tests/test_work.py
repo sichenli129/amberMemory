@@ -42,6 +42,66 @@ class WorkTests(unittest.TestCase):
         ui.work_archive("Demo", False)
         self.assertFalse(ui.work_detail("Demo")["archived"])
 
+    def chapter(self, key="01-model", version=0, body="细节", **kw):
+        return self.w.run("chapter", "claude", "Demo", self.a, section=key, title="模型",
+                          body=body, version=version, **kw)
+
+    def test_chapter_scope_and_versions(self):
+        self.chapter(body="甲" * 5000)
+        self.chapter("02-api", body="private detail")
+        self.chapter(version=1, body="新版")
+        self.assertEqual(self.chapter(version=2, body="新版"), {"unchanged": 2})
+        state = self.w.run("resume", "codex", "Demo")
+        self.assertEqual(state["rev"], 1)
+        self.assertEqual(state["document"]["sections"], 2)
+        self.assertNotIn("新版", str(state))
+        self.assertNotIn("private detail", str(self.w.run("outline", "codex", "Demo")))
+        self.assertNotIn("新版", str(self.w.run("history", "codex", "Demo")))
+        with self.assertRaisesRegex(ValueError, "Conflict"):
+            self.chapter(version=1)
+        old = self.w.run("read", "codex", "Demo", section="01-model", version=1)
+        self.assertEqual(old["next"], 1200)
+        self.assertEqual(old["body"], "甲" * 1200)
+        ui = Backend(self.paths)
+        self.assertEqual(len(ui.work_read("Demo", "01-model", 1)["body"]), 5000)
+        self.assertEqual(ui.work_read("Demo", "01-model")["body"], "新版")
+        self.assertEqual(ui.work_read("Demo", "02-api")["body"], "private detail")
+        ui.work_chapter("Demo", "01-model", 2, "模型", "新内容")
+        self.assertEqual(ui.work_outline("Demo")["sections"][0]["version"], 3)
+
+    def test_upgrade_and_bounded_context(self):
+        import sqlite3
+        from contextlib import closing
+        with closing(sqlite3.connect(self.w.path)) as db:
+            db.execute("DROP TABLE chapters")  # simulate the V1 schema in this temporary home
+        before = self.w.run("resume", "claude", "Demo", self.a)
+        for n in range(21):
+            self.chapter(f"topic-{n:02}", body="章" * 12000)
+        after = self.w.run("resume", "claude", "Demo", self.a)
+        self.assertEqual(before["state"], after["state"])
+        self.assertLess(len(json.dumps(after)) - len(json.dumps(before)), 5)
+        outline = self.w.run("outline", "codex", "Demo")
+        self.assertEqual(outline["next"], 20)
+        tail = self.w.run("outline", "codex", "Demo", offset=outline["next"])
+        self.assertEqual(len(tail["sections"]), 1)
+        with self.assertRaises(ValueError):
+            self.w.run("read", "codex", "Demo", section="topic-00", limit=4001)
+
+    def test_chapter_guards(self):
+        for body in (" ", "a" * 12001, "sk-" + "AbC123xyz" * 7):
+            with self.assertRaises(ValueError):
+                self.chapter(body=body)
+        with self.assertRaises(ValueError):
+            self.chapter("../test")
+        with self.assertRaises(ValueError):
+            self.w.run("chapter", "other", "Demo", self.a, section="a", title="a", body="a")
+        self.w.run("create", "other", "Other", goal="goal", done="created")
+        self.chapter()
+        self.assertFalse(self.w.run("outline", "other", "Other")["sections"])
+        self.w.run("archive", "owner", "Demo")
+        with self.assertRaises(ValueError):
+            self.chapter(version=1, body="changed")
+
     def test_validation(self):
         for value in ("x" * 400, "sk-" + "AbC123xyz" * 7):
             with self.assertRaises(ValueError):
@@ -111,3 +171,11 @@ class WorkHttpTests(LiveServerBase):
         self.assertIn("fixed", second)
         self.assertIn("verify", second)
         self.assertNotIn(sid, second)
+        doc = dict(name="Demo", section="setup")
+        result = asyncio.run(tool("doc_update", **doc, session=sid, version=0, title="准备", body="detail-x"))
+        self.assertEqual(json.loads(result)["version"], 1)
+        brief = asyncio.run(tool("resume", name="Demo"))
+        self.assertIn("Handoff.md", brief)
+        self.assertNotIn("detail-x", brief)
+        self.assertIn("setup", asyncio.run(tool("doc_outline", name="Demo")))
+        self.assertIn("detail-x", asyncio.run(tool("doc_read", **doc)))

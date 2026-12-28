@@ -22,6 +22,7 @@ from .status_api import StatusApi
 
 class Backend(StatusApi, MemoriesApi, InboxApi, RecordsApi, LibrarianApi):
     ACTIONS = (
+        "work_outline", "work_read", "work_chapter",
         "work_projects", "work_detail", "work_archive", "work_correct",
         "status", "get_settings", "set_setting",
         "list_memories", "search_memories", "evidence",
@@ -46,6 +47,16 @@ class Backend(StatusApi, MemoriesApi, InboxApi, RecordsApi, LibrarianApi):
         data = work.run("view", "owner", name)
         data["history"] = work.run("history", "owner", name, offset=offset)
         return data
+
+    def work_outline(self, name, offset=0):
+        return Work(self._paths).run("outline", "owner", name, offset=offset)
+
+    def work_read(self, name, section, version=0):
+        return Work(self._paths).run("owner_read", "owner", name, section=section, version=version, limit=12000)
+
+    def work_chapter(self, name, section, version, title, body):
+        return Work(self._paths).run("owner_chapter", "owner", name, section=section,
+                                    version=version, title=title, body=body)
 
     def work_archive(self, name, archived):
         return Work(self._paths).run("archive" if archived else "restore", "owner", name)

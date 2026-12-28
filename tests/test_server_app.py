@@ -99,7 +99,8 @@ class HttpTests(LiveServerBase):
                     return names, found.content[0].text, private.content[0].text
 
         names, found, private = asyncio.run(run())
-        self.assertEqual(names, ["forget", "my_requests", "project_create", "project_history",
+        self.assertEqual(names, ["forget", "my_requests", "project_create", "project_doc_outline",
+                                 "project_doc_read", "project_doc_update", "project_history",
                                  "project_list", "project_resume", "project_update", "recall", "remember",
                                  "show_evidence", "timeline", "update_fact"])
         self.assertIn("latte", found)
